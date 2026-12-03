@@ -1010,15 +1010,18 @@ export function useSellerSalesReport(
   month: number | undefined,
   year: number | undefined,
   enabled: boolean,
+  teamOnly = false,
 ) {
   return useQuery({
-    queryKey: ['admin', 'reports', 'seller-sales', companyId, month, year],
+    queryKey: ['reports', 'seller-sales', companyId, month, year, teamOnly],
     enabled,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
     queryFn: async () => {
       const res = await api.get<SellerSalesReportData>(
-        '/admin/reports/seller-sales/data',
+        teamOnly
+          ? '/team-reports/call-center/seller-sales'
+          : '/admin/reports/seller-sales/data',
         {
           params: {
             ...(companyId ? { companyId } : {}),
@@ -1037,11 +1040,17 @@ export async function downloadSellerSalesReport(
   companyId: string,
   month: number,
   year: number,
+  teamOnly = false,
 ) {
-  const res = await api.get('/admin/reports/seller-sales/pdf', {
-    params: { companyId, month, year },
+  const res = await api.get(
+    teamOnly
+      ? '/team-reports/call-center/seller-sales/pdf'
+      : '/admin/reports/seller-sales/pdf',
+    {
+    params: teamOnly ? { month, year } : { companyId, month, year },
     responseType: 'blob',
-  });
+    },
+  );
   const url = window.URL.createObjectURL(res.data as Blob);
   const link = document.createElement('a');
   link.href = url;
@@ -1057,11 +1066,17 @@ export async function downloadSellerSalesExcel(
   companyId: string,
   month: number,
   year: number,
+  teamOnly = false,
 ) {
-  const res = await api.get('/admin/reports/seller-sales/excel', {
-    params: { companyId, month, year },
-    responseType: 'blob',
-  });
+  const res = await api.get(
+    teamOnly
+      ? '/team-reports/call-center/seller-sales/excel'
+      : '/admin/reports/seller-sales/excel',
+    {
+      params: teamOnly ? { month, year } : { companyId, month, year },
+      responseType: 'blob',
+    },
+  );
   const url = window.URL.createObjectURL(res.data as Blob);
   const link = document.createElement('a');
   link.href = url;

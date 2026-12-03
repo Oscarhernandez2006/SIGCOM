@@ -74,8 +74,18 @@ export class PriceListsService {
   }
 
   /** Ventas por vendedor Y cliente (facturación real, cualquier canal) del rango. */
-  getVendorClientSales(compania: string, fechaInicio: string, fechaFin: string) {
-    return this.client.fetchVendorClientSales(compania, fechaInicio, fechaFin);
+  getVendorClientSales(
+    compania: string,
+    fechaInicio: string,
+    fechaFin: string,
+    options?: { co?: string; tipoComercial?: string[] },
+  ) {
+    return this.client.fetchVendorClientSales(
+      compania,
+      fechaInicio,
+      fechaFin,
+      options,
+    );
   }
 
   /** Lista los nombres de las listas de precios de una compañía. */

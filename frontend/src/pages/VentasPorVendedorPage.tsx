@@ -36,7 +36,7 @@ function currentMonthStr(): string {
 }
 
 function num(value: number): string {
-  return new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(value);
+  return new Intl.NumberFormat('es-CO', { maximumFractionDigits: 3 }).format(value);
 }
 
 function pctText(value: number | null): string {
@@ -69,9 +69,10 @@ function SummaryTile({ label, value, tone }: { label: string; value: string; ton
   );
 }
 
-export function VentasPorVendedorPage() {
+export function VentasPorVendedorPage({ teamOnly = false }: { teamOnly?: boolean }) {
   const navigate = useNavigate();
-  const [companyId, setCompanyId] = useState(COMPANIES[0].id);
+  const [selectedCompanyId, setCompanyId] = useState(COMPANIES[0].id);
+  const companyId = teamOnly ? '3' : selectedCompanyId;
   const [monthStr, setMonthStr] = useState(currentMonthStr());
   const [exporting, setExporting] = useState<null | 'pdf' | 'excel'>(null);
   const [exportError, setExportError] = useState('');
@@ -84,7 +85,7 @@ export function VentasPorVendedorPage() {
   const { month, year } = parseMonth();
 
   // Auto-fetch: siempre enabled; se refresca al cambiar compañía o mes
-  const query = useSellerSalesReport(companyId, month, year, true);
+  const query = useSellerSalesReport(companyId, month, year, true, teamOnly);
   const data = query.data;
 
   async function handleExport(kind: 'pdf' | 'excel') {
@@ -92,9 +93,9 @@ export function VentasPorVendedorPage() {
     setExportError('');
     try {
       if (kind === 'pdf') {
-        await downloadSellerSalesReport(companyId, month, year);
+        await downloadSellerSalesReport(companyId, month, year, teamOnly);
       } else {
-        await downloadSellerSalesExcel(companyId, month, year);
+        await downloadSellerSalesExcel(companyId, month, year, teamOnly);
       }
     } catch (err) {
       setExportError(errorMessage(err));
@@ -107,7 +108,7 @@ export function VentasPorVendedorPage() {
     <div className="space-y-6">
       {/* Encabezado */}
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => navigate('/admin/reportes')}>
+        <Button variant="ghost" size="sm" onClick={() => navigate(teamOnly ? '/' : '/admin/reportes')}>
           <ArrowLeft className="h-4 w-4" />
           Reportes
         </Button>
@@ -116,7 +117,9 @@ export function VentasPorVendedorPage() {
             <BarChart3 className="h-5 w-5" />
           </span>
           <div>
-            <h2 className="text-xl font-bold tracking-tight">Ventas por vendedor (mensual)</h2>
+            <h2 className="text-xl font-bold tracking-tight">
+              {teamOnly ? 'Ventas del equipo · Call Center' : 'Ventas por vendedor (mensual)'}
+            </h2>
             <p className="text-sm text-muted-foreground">
               Presupuesto vs. ventas y kilos por vendedor, con cumplimiento y valor promedio por kilo.
             </p>
@@ -128,7 +131,7 @@ export function VentasPorVendedorPage() {
       <Card>
         <CardContent className="space-y-5 p-5">
           {/* Compañía */}
-          <div className="space-y-2">
+          {!teamOnly && <div className="space-y-2">
             <label className="text-sm font-medium">Compañía</label>
             <div className="flex flex-wrap gap-2">
               {COMPANIES.map((c) => (
@@ -148,7 +151,7 @@ export function VentasPorVendedorPage() {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
 
           {/* Mes */}
           <div className="max-w-xs space-y-2">
@@ -233,6 +236,10 @@ export function VentasPorVendedorPage() {
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <SummaryTile label="Kilos vendidos" value={num(data.totals.kilosSold)} />
+            <SummaryTile label="Facturas" value={num(data.totals.invoices)} />
+            <SummaryTile label="Notas crédito" value={num(data.totals.creditNotes)} />
+            <SummaryTile label="Cortes · kg" value={num(data.totals.cutsKilos)} />
+            <SummaryTile label="Canales · kg" value={num(data.totals.channelsKilos)} />
             <SummaryTile label="Venta acumulada" value={formatCurrency(data.totals.revenue)} tone="ok" />
             <SummaryTile label="% Cump. pesos" value={pctText(data.totals.revenuePct)} />
             <SummaryTile label="% Ideal a la fecha" value={`${data.idealPct.toFixed(2)}%`} />
@@ -240,13 +247,63 @@ export function VentasPorVendedorPage() {
 
           <ResponsiveTable className="rounded-lg border border-border">
             <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2">Grupo</th>
+                  <th className="px-3 py-2 text-right">Vend.</th>
+                  <th className="px-3 py-2 text-right">Fact.</th>
+                  <th className="px-3 py-2 text-right">NC</th>
+                  <th className="px-3 py-2 text-right">Ppto kg</th>
+                  <th className="px-3 py-2 text-right">Cortes kg</th>
+                  <th className="px-3 py-2 text-right">Canales kg</th>
+                  <th className="px-3 py-2 text-right">Subprod. kg</th>
+                  <th className="px-3 py-2 text-right">Total kg</th>
+                  <th className="px-3 py-2 text-right">Cortes $</th>
+                  <th className="px-3 py-2 text-right">Canales $</th>
+                  <th className="px-3 py-2 text-right">Subprod. $</th>
+                  <th className="px-3 py-2 text-right">Total $</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.groups.map((group) => (
+                  <tr key={group.group} className="border-t border-border font-semibold">
+                    <td className="px-3 py-2">{group.group}</td>
+                    <td className="px-3 py-2 text-right">{num(group.sellers)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.invoices)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.creditNotes)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.budgetKilos)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.cutsKilos)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.channelsKilos)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.subproductsKilos)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.kilosSold)}</td>
+                    <td className="px-3 py-2 text-right">{formatCurrency(group.cutsRevenue)}</td>
+                    <td className="px-3 py-2 text-right">{formatCurrency(group.channelsRevenue)}</td>
+                    <td className="px-3 py-2 text-right">{formatCurrency(group.subproductsRevenue)}</td>
+                    <td className="px-3 py-2 text-right">{formatCurrency(group.revenue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ResponsiveTable>
+
+          <ResponsiveTable className="rounded-lg border border-border">
+            <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
+                  <th className="px-3 py-2 text-left font-medium">Grupo</th>
                   <th className="px-3 py-2 font-medium">Vendedor</th>
+                  <th className="px-3 py-2 text-right font-medium">Fact.</th>
+                  <th className="px-3 py-2 text-right font-medium">NC</th>
                   <th className="px-3 py-2 text-right font-medium">V. Kilo {data.prevMonthLabel}</th>
                   <th className="px-3 py-2 text-right font-medium">Ppto Kilo</th>
+                  <th className="px-3 py-2 text-right font-medium">Cortes kg</th>
+                  <th className="px-3 py-2 text-right font-medium">Canales kg</th>
+                  <th className="px-3 py-2 text-right font-medium">Subprod. kg</th>
                   <th className="px-3 py-2 text-right font-medium">Kilos vend.</th>
                   <th className="px-3 py-2 text-right font-medium">% Cump.</th>
+                  <th className="px-3 py-2 text-right font-medium">Cortes $</th>
+                  <th className="px-3 py-2 text-right font-medium">Canales $</th>
+                  <th className="px-3 py-2 text-right font-medium">Subprod. $</th>
                   <th className="px-3 py-2 text-right font-medium">Venta acum.</th>
                   <th className="px-3 py-2 text-right font-medium">Venta esp.</th>
                   <th className="px-3 py-2 text-right font-medium">% Cump.</th>
@@ -256,18 +313,27 @@ export function VentasPorVendedorPage() {
               <tbody>
                 {data.rows.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-3 py-8 text-center text-muted-foreground">
+                    <td colSpan={18} className="px-3 py-8 text-center text-muted-foreground">
                       No hay vendedores con datos para este mes.
                     </td>
                   </tr>
                 ) : (
                   data.rows.map((r) => (
                     <tr key={r.sellerCode + r.name} className="border-t border-border">
+                      <td className="px-3 py-2 font-semibold">{r.group}</td>
                       <td className="px-3 py-2">{r.name}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{num(r.invoices)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{num(r.creditNotes)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.avgKiloPrev)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{num(r.budgetKilos)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{num(r.cutsKilos)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{num(r.channelsKilos)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{num(r.subproductsKilos)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{num(r.kilosSold)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{pctText(r.kilosPct)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.cutsRevenue)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.channelsRevenue)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.subproductsRevenue)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.revenue)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.expectedRevenue)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{pctText(r.revenuePct)}</td>
@@ -280,10 +346,19 @@ export function VentasPorVendedorPage() {
                 <tfoot>
                   <tr className="border-t-2 border-border bg-muted/40 font-semibold">
                     <td className="px-3 py-2">TOTAL</td>
+                    <td />
+                    <td className="px-3 py-2 text-right tabular-nums">{num(data.totals.invoices)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{num(data.totals.creditNotes)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(data.totals.avgKiloPrev)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{num(data.totals.budgetKilos)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{num(data.totals.cutsKilos)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{num(data.totals.channelsKilos)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{num(data.totals.subproductsKilos)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{num(data.totals.kilosSold)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{pctText(data.totals.kilosPct)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(data.totals.cutsRevenue)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(data.totals.channelsRevenue)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(data.totals.subproductsRevenue)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(data.totals.revenue)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(data.totals.expectedRevenue)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{pctText(data.totals.revenuePct)}</td>

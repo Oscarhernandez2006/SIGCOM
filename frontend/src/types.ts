@@ -761,15 +761,41 @@ export interface SellerRankingReportData {
 /** Fila (un vendedor) del reporte de ventas por vendedor. */
 export interface SellerSalesRow {
   name: string;
+  group: string;
   sellerCode: string;
+  invoices: number;
+  creditNotes: number;
   avgKiloPrev: number;
   budgetKilos: number;
   kilosSold: number;
+  cutsRevenue: number;
+  cutsKilos: number;
+  channelsRevenue: number;
+  channelsKilos: number;
+  subproductsRevenue: number;
+  subproductsKilos: number;
   kilosPct: number | null;
   revenue: number;
   expectedRevenue: number;
   revenuePct: number | null;
   avgKiloCur: number;
+}
+
+export interface SellerSalesGroupRow {
+  group: string;
+  sellers: number;
+  invoices: number;
+  creditNotes: number;
+  budgetKilos: number;
+  kilosSold: number;
+  cutsRevenue: number;
+  cutsKilos: number;
+  channelsRevenue: number;
+  channelsKilos: number;
+  subproductsRevenue: number;
+  subproductsKilos: number;
+  revenue: number;
+  expectedRevenue: number;
 }
 
 /** Datos del reporte de ventas por vendedor. */
@@ -783,9 +809,18 @@ export interface SellerSalesReportData {
   asOfDate: string;
   idealPct: number;
   rows: SellerSalesRow[];
+  groups: SellerSalesGroupRow[];
   totals: {
+    invoices: number;
+    creditNotes: number;
     budgetKilos: number;
     kilosSold: number;
+    cutsRevenue: number;
+    cutsKilos: number;
+    channelsRevenue: number;
+    channelsKilos: number;
+    subproductsRevenue: number;
+    subproductsKilos: number;
     kilosPct: number | null;
     revenue: number;
     expectedRevenue: number;

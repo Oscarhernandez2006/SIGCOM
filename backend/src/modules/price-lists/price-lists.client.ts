@@ -73,6 +73,8 @@ export interface VendorProductSaleRaw {
   periodo?: number;
   cantidad_base?: number;
   costo_total?: number;
+  facturas?: number;
+  notas_credito?: number;
   valor_bruto?: number;
   valor_neto?: number;
   criterio?: string;
@@ -102,6 +104,8 @@ interface VendorProductAggRaw {
   total_facturas?: number;
   costo_total?: number;
   margen?: number;
+  facturas?: number;
+  notas_credito?: number;
 }
 
 interface VendorProductAggResponse {
@@ -125,6 +129,10 @@ export interface VendorMonthlySaleRaw {
   costo_total?: number;
   margen?: number;
   periodo?: number;
+  facturas?: number;
+  notas_credito?: number;
+  Facturas?: number;
+  NotasCredito?: number;
 }
 
 interface VendorMonthlySalesResponse {
@@ -164,11 +172,14 @@ export interface VendorClientSaleRaw {
   Mes?: number;
   CodigoVendedor?: string;
   NombreVendedor?: string;
+  NitVendedor?: string;
   NitCliente?: string;
   Cliente?: string;
   ValorSubtotal?: number;
   KilosTotal?: number;
   LineasFacturadas?: number;
+  Facturas?: number;
+  NotasCredito?: number;
 }
 
 interface VendorClientSalesResponse {
@@ -468,6 +479,7 @@ export class PriceListsClient {
                 periodo,
                 fecha_inicio: fechaInicio,
                 fecha_fin: fechaFin,
+                ...(compania === '3' ? { co: '301' } : {}),
                 limit: PAGE,
                 offset,
                 token,
@@ -492,6 +504,8 @@ export class PriceListsClient {
             valor_bruto: bruto,
             valor_neto: bruto,
             costo_total: Number(r.costo_total) || 0,
+            facturas: Number(r.facturas) || 0,
+            notas_credito: Number(r.notas_credito) || 0,
           });
         }
         page++;
@@ -597,6 +611,7 @@ export class PriceListsClient {
                 periodo,
                 fecha_inicio: fechaInicio,
                 fecha_fin: fechaFin,
+                ...(compania === '3' ? { co: '301' } : {}),
                 limit: PAGE,
                 offset,
                 token,
@@ -636,6 +651,7 @@ export class PriceListsClient {
     compania: string,
     fechaInicio: string,
     fechaFin: string,
+    options: { co?: string; tipoComercial?: string[] } = {},
   ): Promise<VendorClientSaleRaw[]> {
     const baseUrl = this.config.get<string>('priceLists.baseUrl');
     const token = this.config.get<string>('priceLists.token');
@@ -655,9 +671,26 @@ export class PriceListsClient {
                 id_cia: compania,
                 fecha_inicio: fechaInicio,
                 fecha_fin: fechaFin,
+                ...(options.co ? { co: options.co } : {}),
+                ...(options.tipoComercial?.length
+                  ? { tipo_comercial: options.tipoComercial }
+                  : {}),
                 limit: PAGE,
                 offset,
                 token,
+              },
+              paramsSerializer: {
+                serialize: (params) => {
+                  const query = new URLSearchParams();
+                  for (const [key, value] of Object.entries(params)) {
+                    if (Array.isArray(value)) {
+                      for (const item of value) query.append(key, String(item));
+                    } else if (value !== undefined && value !== null) {
+                      query.append(key, String(value));
+                    }
+                  }
+                  return query.toString();
+                },
               },
               timeout,
             },

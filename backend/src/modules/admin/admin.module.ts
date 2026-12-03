@@ -16,6 +16,7 @@ import { AdminReportsService } from './admin-reports.service';
 import { AdminReportsController } from './admin-reports.controller';
 import { AdminOrdersService } from './admin-orders.service';
 import { AdminOrdersController } from './admin-orders.controller';
+import { SellerTeamReportsController } from './seller-team-reports.controller';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { AdminOrdersController } from './admin-orders.controller';
     AdminStatsController,
     AdminUsersController,
     AdminReportsController,
+    SellerTeamReportsController,
     AdminOrdersController,
   ],
   providers: [AdminStatsService, AdminReportsService, AdminOrdersService],

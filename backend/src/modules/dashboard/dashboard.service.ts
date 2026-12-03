@@ -326,13 +326,13 @@ export class DashboardService {
       if (!category) continue;
       // Se consolida la venta con el VALOR BRUTO (total_facturas). Las líneas
       // negativas (devoluciones) ya vienen restadas.
-      const bruto = Number(row.valor_bruto) || 0;
+      const neto = Number(row.valor_neto ?? row.valor_bruto) || 0;
       // La tendencia diaria usa TODOS los días del período (sin filtrar por el
       // rango) para graficar la evolución del mes.
-      byDay.set(day, (byDay.get(day) ?? 0) + bruto);
+      byDay.set(day, (byDay.get(day) ?? 0) + neto);
       if (day < from || day > to) continue;
       const qty = Number(row.cantidad_base) || 0;
-      revenue += bruto;
+      revenue += neto;
       kilos += qty;
       // Costo real del ERP (costo_total por producto).
       cost += Number(row.costo_total) || 0;
@@ -342,22 +342,22 @@ export class DashboardService {
         categoryMap.set(category, cat);
       }
       cat.kilos += qty;
-      cat.revenue += bruto;
+      cat.revenue += neto;
       const it = cat.items.get(ref) ?? { name, ref, kilos: 0, revenue: 0 };
       it.kilos += qty;
-      it.revenue += bruto;
+      it.revenue += neto;
       cat.items.set(ref, it);
       // Los canales enteros (CANAL DE CERDO/NOVILLA/NOVILLO/VACA) van a su
       // propia tarjeta; el resto (cortes, subproductos, etc.) a la de productos.
       if (esCanal) {
         const cg = canalMap.get(ref) ?? { name, kilos: 0, revenue: 0 };
         cg.kilos += qty;
-        cg.revenue += bruto;
+        cg.revenue += neto;
         canalMap.set(ref, cg);
       } else {
         const pg = prodMap.get(ref) ?? { name, quantity: 0, revenue: 0 };
         pg.quantity += qty;
-        pg.revenue += bruto;
+        pg.revenue += neto;
         prodMap.set(ref, pg);
       }
     }
@@ -795,8 +795,14 @@ export class DashboardService {
       const sellerNit = (seller?.documentId ?? '').trim();
       if (!allSellers && sellerNit === '72004911') {
         const [currentSales, previousSales] = await Promise.all([
-          this.priceListsService.getVendorClientSales(companyId, from, to),
-          this.priceListsService.getVendorClientSales(companyId, prevFrom, prevTo),
+          this.priceListsService.getVendorClientSales(companyId, from, to, {
+            co: '301',
+            tipoComercial: ['CANAL', 'CORTE', 'SUBPRODUCTO'],
+          }),
+          this.priceListsService.getVendorClientSales(companyId, prevFrom, prevTo, {
+            co: '301',
+            tipoComercial: ['CANAL', 'CORTE', 'SUBPRODUCTO'],
+          }),
         ]);
         juanClientSales = currentSales;
         const extraExito = (rows: VendorClientSaleRaw[]) =>
@@ -804,7 +810,7 @@ export class DashboardService {
             (total, row) => {
               if (
                 (row.NitCliente ?? '').trim() === '890900608' &&
-                (row.CodigoVendedor ?? '').trim() !== sellerNit
+                (row.NitVendedor ?? row.CodigoVendedor ?? '').trim() !== sellerNit
               ) {
                 total.revenue += Number(row.ValorSubtotal) || 0;
                 total.kilos += Number(row.KilosTotal) || 0;
@@ -980,10 +986,13 @@ export class DashboardService {
         // pedidos de la app, como Éxito o PriceSmart).
         const sellerNit = (seller?.documentId ?? '').trim();
         const clientSales = juanClientSales ?? await this.priceListsService
-          .getVendorClientSales(baseCompanyId(companyId), from, to)
+          .getVendorClientSales(baseCompanyId(companyId), from, to, {
+            co: '301',
+            tipoComercial: ['CANAL', 'CORTE', 'SUBPRODUCTO'],
+          })
           .catch(() => []);
         for (const row of clientSales) {
-          const code = (row.CodigoVendedor ?? '').trim();
+          const code = (row.NitVendedor ?? row.CodigoVendedor ?? '').trim();
           const nit = (row.NitCliente ?? '').trim();
           if (!nit) continue;
           const isJuanSierraExito = sellerNit === '72004911' && nit === '890900608';

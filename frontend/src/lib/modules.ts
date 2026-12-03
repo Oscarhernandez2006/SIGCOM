@@ -18,6 +18,7 @@ export const SELLER_MODULES: ModuleDef[] = [
   { key: '/cotizaciones', label: 'Cotizaciones' },
   { key: '/clientes', label: 'Cartera de Clientes' },
   { key: '/disponibilidad', label: 'Disponibilidad' },
+  { key: '/equipo/ventas', label: 'Informe de ventas · Call Center' },
   {
     key: '/pedidos/omitir-verificacion-direccion',
     label: 'Pedidos · Omitir verificación de dirección',

@@ -8,9 +8,11 @@ import { canAccessArea } from '@/lib/modules';
 export function ProtectedRoute({
   children,
   role,
+  permission,
 }: {
   children: ReactNode;
   role?: UserRole;
+  permission?: string;
 }) {
   const { user, loading } = useAuth();
   const { company } = useCompany();
@@ -25,6 +27,14 @@ export function ProtectedRoute({
 
   if (!user) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (
+    permission &&
+    user.role !== 'admin' &&
+    !(company?.permissions ?? []).includes(permission)
+  ) {
+    return <Navigate to="/" replace />;
   }
 
   if (role && user.role !== role) {

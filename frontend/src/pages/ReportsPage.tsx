@@ -68,7 +68,7 @@ const FIELD_STYLE = { backgroundColor: BRAND.field, color: BRAND.text } as const
 
 /** Formatea una cantidad con separador de miles colombiano. */
 function num(value: number): string {
-  return new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(
+  return new Intl.NumberFormat('es-CO', { maximumFractionDigits: 3 }).format(
     value,
   );
 }
@@ -2315,6 +2315,10 @@ function SellerSalesReportBody() {
               label="Kilos vendidos"
               value={num(data.totals.kilosSold)}
             />
+            <SummaryTile label="Facturas" value={num(data.totals.invoices)} />
+            <SummaryTile label="Notas crédito" value={num(data.totals.creditNotes)} />
+            <SummaryTile label="Cortes · kg" value={num(data.totals.cutsKilos)} />
+            <SummaryTile label="Canales · kg" value={num(data.totals.channelsKilos)} />
             <SummaryTile
               label="Venta acumulada"
               value={formatCurrency(data.totals.revenue)}
@@ -2332,17 +2336,67 @@ function SellerSalesReportBody() {
 
           <ResponsiveTable className="rounded-2xl border border-[#E2E8F0] bg-white">
             <table className="w-full text-sm">
+              <thead className="bg-[#F4FAF6] text-left text-[11px] font-extrabold uppercase text-[#15803D]">
+                <tr>
+                  <th className="px-3 py-2">Grupo</th>
+                  <th className="px-3 py-2 text-right">Vend.</th>
+                  <th className="px-3 py-2 text-right">Fact.</th>
+                  <th className="px-3 py-2 text-right">NC</th>
+                  <th className="px-3 py-2 text-right">Ppto kg</th>
+                  <th className="px-3 py-2 text-right">Cortes kg</th>
+                  <th className="px-3 py-2 text-right">Canales kg</th>
+                  <th className="px-3 py-2 text-right">Subprod. kg</th>
+                  <th className="px-3 py-2 text-right">Total kg</th>
+                  <th className="px-3 py-2 text-right">Cortes $</th>
+                  <th className="px-3 py-2 text-right">Canales $</th>
+                  <th className="px-3 py-2 text-right">Subprod. $</th>
+                  <th className="px-3 py-2 text-right">Total $</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.groups.map((group) => (
+                  <tr key={group.group} className="border-t border-[#E2E8F0] font-bold">
+                    <td className="px-3 py-2">{group.group}</td>
+                    <td className="px-3 py-2 text-right">{num(group.sellers)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.invoices)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.creditNotes)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.budgetKilos)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.cutsKilos)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.channelsKilos)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.subproductsKilos)}</td>
+                    <td className="px-3 py-2 text-right">{num(group.kilosSold)}</td>
+                    <td className="px-3 py-2 text-right">{formatCurrency(group.cutsRevenue)}</td>
+                    <td className="px-3 py-2 text-right">{formatCurrency(group.channelsRevenue)}</td>
+                    <td className="px-3 py-2 text-right">{formatCurrency(group.subproductsRevenue)}</td>
+                    <td className="px-3 py-2 text-right">{formatCurrency(group.revenue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ResponsiveTable>
+
+          <ResponsiveTable className="rounded-2xl border border-[#E2E8F0] bg-white">
+            <table className="w-full text-sm">
               <thead className="bg-[#F4FAF6] text-left text-[11px] font-extrabold uppercase tracking-wider text-[#15803D]">
                 <tr>
+                  <th className="px-3 py-2 text-left font-medium">Grupo</th>
                   <th className="px-3 py-2 font-medium">Vendedor</th>
+                  <th className="px-3 py-2 text-right font-medium">Fact.</th>
+                  <th className="px-3 py-2 text-right font-medium">NC</th>
                   <th className="px-3 py-2 text-right font-medium">
                     V. Kilo {data.prevMonthLabel}
                   </th>
                   <th className="px-3 py-2 text-right font-medium">Ppto Kilo</th>
+                  <th className="px-3 py-2 text-right font-medium">Cortes kg</th>
+                  <th className="px-3 py-2 text-right font-medium">Canales kg</th>
+                  <th className="px-3 py-2 text-right font-medium">Subprod. kg</th>
                   <th className="px-3 py-2 text-right font-medium">
                     Kilos vend.
                   </th>
                   <th className="px-3 py-2 text-right font-medium">% Cump.</th>
+                  <th className="px-3 py-2 text-right font-medium">Cortes $</th>
+                  <th className="px-3 py-2 text-right font-medium">Canales $</th>
+                  <th className="px-3 py-2 text-right font-medium">Subprod. $</th>
                   <th className="px-3 py-2 text-right font-medium">
                     Venta acum.
                   </th>
@@ -2359,7 +2413,7 @@ function SellerSalesReportBody() {
                 {data.rows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={9}
+                      colSpan={18}
                       className="px-3 py-8 text-center text-[#6B7280]"
                     >
                       No hay vendedores con datos para este mes.
@@ -2368,19 +2422,28 @@ function SellerSalesReportBody() {
                 ) : (
                   data.rows.map((r) => (
                     <tr key={r.sellerCode + r.name} className="border-t border-[#E2E8F0]">
+                      <td className="px-3 py-2 font-semibold">{r.group}</td>
                       <td className="px-3 py-2">{r.name}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{num(r.invoices)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{num(r.creditNotes)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">
                         {formatCurrency(r.avgKiloPrev)}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">
                         {num(r.budgetKilos)}
                       </td>
+                      <td className="px-3 py-2 text-right tabular-nums">{num(r.cutsKilos)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{num(r.channelsKilos)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{num(r.subproductsKilos)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">
                         {num(r.kilosSold)}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">
                         {pctText(r.kilosPct)}
                       </td>
+                      <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.cutsRevenue)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.channelsRevenue)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(r.subproductsRevenue)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">
                         {formatCurrency(r.revenue)}
                       </td>
@@ -2401,18 +2464,27 @@ function SellerSalesReportBody() {
                 <tfoot>
                   <tr className="border-t-2 border-[#E2E8F0] bg-[#F4FAF6] font-semibold">
                     <td className="px-3 py-2">TOTAL</td>
+                    <td />
+                    <td className="px-3 py-2 text-right tabular-nums">{num(data.totals.invoices)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{num(data.totals.creditNotes)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">
                       {formatCurrency(data.totals.avgKiloPrev)}
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">
                       {num(data.totals.budgetKilos)}
                     </td>
+                    <td className="px-3 py-2 text-right tabular-nums">{num(data.totals.cutsKilos)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{num(data.totals.channelsKilos)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{num(data.totals.subproductsKilos)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">
                       {num(data.totals.kilosSold)}
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">
                       {pctText(data.totals.kilosPct)}
                     </td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(data.totals.cutsRevenue)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(data.totals.channelsRevenue)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(data.totals.subproductsRevenue)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">
                       {formatCurrency(data.totals.revenue)}
                     </td>

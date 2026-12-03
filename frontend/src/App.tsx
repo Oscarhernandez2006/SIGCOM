@@ -130,6 +130,14 @@ function App() {
         <Route path="disponibilidad" element={<StockPage />} />
         <Route path="clientes" element={<CustomersPage />} />
         <Route path="productos" element={<ProductsPage />} />
+        <Route
+          path="equipo/ventas"
+          element={
+            <ProtectedRoute permission="/equipo/ventas">
+              <VentasPorVendedorPage teamOnly />
+            </ProtectedRoute>
+          }
+        />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

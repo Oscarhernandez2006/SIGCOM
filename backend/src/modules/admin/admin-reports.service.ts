@@ -58,7 +58,10 @@ import {
 import {
   buildSellerSalesReportPdf,
   SellerSalesReportData,
+  SellerSalesGroup,
   SellerSalesRow,
+  CALL_CENTER_SELLER_CODES,
+  SELLER_SALES_GROUPS,
 } from './seller-sales-report';
 import { BudgetsService } from '../budgets/budgets.service';
 import { UsersService } from '../users/users.service';
@@ -82,11 +85,39 @@ const SALE_STATUSES = [
   OrderStatus.FAILED,
 ];
 
-/** Venta y kilos por id de vendedor, del mes del reporte y del anterior. */
-type SellerSalesMaps = {
-  cur: Map<string, { revenue: number; kilos: number }>;
-  prev: Map<string, { revenue: number; kilos: number }>;
+/** Medidas facturadas por vendedor para el informe mensual. */
+type SellerSalesMetrics = {
+  revenue: number;
+  kilos: number;
+  invoices: number;
+  creditNotes: number;
+  cutsRevenue: number;
+  cutsKilos: number;
+  channelsRevenue: number;
+  channelsKilos: number;
+  subproductsRevenue: number;
+  subproductsKilos: number;
 };
+
+type SellerSalesMaps = {
+  cur: Map<string, SellerSalesMetrics>;
+  prev: Map<string, SellerSalesMetrics>;
+};
+
+function emptySellerSalesMetrics(): SellerSalesMetrics {
+  return {
+    revenue: 0,
+    kilos: 0,
+    invoices: 0,
+    creditNotes: 0,
+    cutsRevenue: 0,
+    cutsKilos: 0,
+    channelsRevenue: 0,
+    channelsKilos: 0,
+    subproductsRevenue: 0,
+    subproductsKilos: 0,
+  };
+}
 
 /** Pedidos por vendedor (de la BD) para comparar contra la venta del ERP. */
 export interface OrdersBySellerReportData {
@@ -898,14 +929,18 @@ export class AdminReportsService {
   ): Promise<SellerSalesMaps> {
     const result: SellerSalesMaps = { cur: new Map(), prev: new Map() };
     const add = (
-      map: Map<string, { revenue: number; kilos: number }>,
+      map: Map<string, SellerSalesMetrics>,
       sellerId: string,
       revenue: number,
       kilos: number,
+      invoices = 0,
+      creditNotes = 0,
     ) => {
-      const acc = map.get(sellerId) ?? { revenue: 0, kilos: 0 };
+      const acc = map.get(sellerId) ?? emptySellerSalesMetrics();
       acc.revenue += revenue;
       acc.kilos += kilos;
+      acc.invoices += invoices;
+      acc.creditNotes += creditNotes;
       map.set(sellerId, acc);
     };
 
@@ -931,7 +966,7 @@ export class AdminReportsService {
         add(
           target,
           seller.id,
-          Number(r.vr_bruto) || 0,
+          (Number(r.vr_bruto) || 0) - (Number(r.vr_descuentos) || 0),
           Number(r.cantidad) || 0,
         );
       }
@@ -969,8 +1004,41 @@ export class AdminReportsService {
           sellerId,
           Number(g.total_facturas) || 0,
           Number(g.kilos) || 0,
+          Number(g.facturas ?? g.Facturas) || 0,
+          Number(g.notas_credito ?? g.NotasCredito) || 0,
         );
       }
+    }
+
+    const sellersByNit = new Map(
+      sellers
+        .filter((seller) => (seller.documentId ?? '').trim())
+        .map((seller) => [seller.documentId.trim(), seller.id]),
+    );
+    const detailRows = await this.priceListsService.getVendorProductSales(
+      companyId,
+      cur.periodo,
+      cur.from,
+      cur.to,
+    );
+    for (const row of detailRows) {
+      const sellerId = sellersByNit.get((row.nit_vendedor ?? '').trim());
+      if (!sellerId) continue;
+      const category = (row.criterio_producto ?? '').trim().toUpperCase();
+      const metric = result.cur.get(sellerId) ?? emptySellerSalesMetrics();
+      const net = Number(row.valor_neto ?? row.valor_bruto) || 0;
+      const kilos = Number(row.cantidad_base) || 0;
+      if (category === 'CANAL') {
+        metric.channelsRevenue += net;
+        metric.channelsKilos += kilos;
+      } else if (category === 'CORTE') {
+        metric.cutsRevenue += net;
+        metric.cutsKilos += kilos;
+      } else if (category === 'SUBPRODUCTO') {
+        metric.subproductsRevenue += net;
+        metric.subproductsKilos += kilos;
+      }
+      result.cur.set(sellerId, metric);
     }
     return result;
   }
@@ -1011,7 +1079,7 @@ export class AdminReportsService {
             : 0),
         0,
       );
-      const acc = target.get(order.seller.id) ?? { revenue: 0, kilos: 0 };
+      const acc = target.get(order.seller.id) ?? emptySellerSalesMetrics();
       acc.revenue += Number(order.total);
       acc.kilos += kilos;
       target.set(order.seller.id, acc);
@@ -1029,7 +1097,7 @@ export class AdminReportsService {
       for (const s of sellers) {
         const ch = byCode.get((s.siesaSellerCode ?? '').trim());
         if (!ch) continue;
-        const acc = target.get(s.id) ?? { revenue: 0, kilos: 0 };
+        const acc = target.get(s.id) ?? emptySellerSalesMetrics();
         acc.revenue += ch.revenue;
         acc.kilos += ch.kilos;
         target.set(s.id, acc);
@@ -1069,6 +1137,7 @@ export class AdminReportsService {
     companyId: string,
     month: number,
     year: number,
+    sellerCodes?: readonly string[],
   ): Promise<SellerSalesReportData> {
     if (!isValidCompany(companyId)) {
       throw new BadRequestException('Compañía inválida.');
@@ -1116,7 +1185,11 @@ export class AdminReportsService {
     // Vendedores (rol vendedor) de la compañía con su código de Siesa.
     const sellers = (
       await this.usersService.getCompanySellers(companyId)
-    ).filter((s) => s.role === 'seller');
+    ).filter(
+      (s) =>
+        s.role === 'seller' &&
+        (!sellerCodes || sellerCodes.includes((s.siesaSellerCode ?? '').trim())),
+    );
 
     const sales =
       (companyId === '3' || companyId === '8'
@@ -1144,8 +1217,8 @@ export class AdminReportsService {
     const rows: SellerSalesRow[] = [];
     for (const [i, s] of sellers.entries()) {
       const code = (s.siesaSellerCode ?? '').trim();
-      const cur = sales.cur.get(s.id) ?? { revenue: 0, kilos: 0 };
-      const prev = sales.prev.get(s.id) ?? { revenue: 0, kilos: 0 };
+      const cur = sales.cur.get(s.id) ?? emptySellerSalesMetrics();
+      const prev = sales.prev.get(s.id) ?? emptySellerSalesMetrics();
 
       const revenue = cur.revenue;
       const kilosSold = cur.kilos;
@@ -1161,12 +1234,21 @@ export class AdminReportsService {
 
       rows.push({
         name: s.name,
+        group: SELLER_SALES_GROUPS[code] ?? 'SIN GRUPO',
         sellerCode: code,
+        invoices: cur.invoices,
+        creditNotes: cur.creditNotes,
         avgKiloPrev: prevKilos > 0 ? prevRevenue / prevKilos : 0,
         budgetKilos,
         kilosSold,
         kilosPct: budgetKilos > 0 ? (kilosSold / budgetKilos) * 100 : null,
         revenue,
+        cutsRevenue: cur.cutsRevenue,
+        cutsKilos: cur.cutsKilos,
+        channelsRevenue: cur.channelsRevenue,
+        channelsKilos: cur.channelsKilos,
+        subproductsRevenue: cur.subproductsRevenue,
+        subproductsKilos: cur.subproductsKilos,
         expectedRevenue,
         revenuePct:
           expectedRevenue > 0 ? (revenue / expectedRevenue) * 100 : null,
@@ -1174,9 +1256,51 @@ export class AdminReportsService {
       });
     }
 
+    const groupRank = (group: string) =>
+      ['CALL CENTER', 'TAT', 'SUPERMAYORISTA'].indexOf(group) === -1
+        ? 3
+        : ['CALL CENTER', 'TAT', 'SUPERMAYORISTA'].indexOf(group);
     rows.sort(
-      (a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name, 'es'),
+      (a, b) =>
+        groupRank(a.group) - groupRank(b.group) ||
+        b.revenue - a.revenue ||
+        a.name.localeCompare(b.name, 'es'),
     );
+
+    const groupsByName = new Map<string, SellerSalesGroup>();
+    for (const row of rows) {
+      const group = groupsByName.get(row.group) ?? {
+        group: row.group,
+        sellers: 0,
+        invoices: 0,
+        creditNotes: 0,
+        budgetKilos: 0,
+        kilosSold: 0,
+        cutsKilos: 0,
+        channelsKilos: 0,
+        subproductsKilos: 0,
+        cutsRevenue: 0,
+        channelsRevenue: 0,
+        subproductsRevenue: 0,
+        revenue: 0,
+        expectedRevenue: 0,
+      };
+      group.sellers++;
+      group.invoices += row.invoices;
+      group.creditNotes += row.creditNotes;
+      group.budgetKilos += row.budgetKilos;
+      group.kilosSold += row.kilosSold;
+      group.cutsKilos += row.cutsKilos;
+      group.channelsKilos += row.channelsKilos;
+      group.subproductsKilos += row.subproductsKilos;
+      group.cutsRevenue += row.cutsRevenue;
+      group.channelsRevenue += row.channelsRevenue;
+      group.subproductsRevenue += row.subproductsRevenue;
+      group.revenue += row.revenue;
+      group.expectedRevenue += row.expectedRevenue;
+      groupsByName.set(row.group, group);
+    }
+    const groups = [...groupsByName.values()];
 
     // Totales: solo la suma de los vendedores asignados (no incluye ventas sin
     // vendedor ni canal sin código).
@@ -1184,6 +1308,8 @@ export class AdminReportsService {
     const totalKilos = rows.reduce((s, r) => s + r.kilosSold, 0);
     const totalRevenue = rows.reduce((s, r) => s + r.revenue, 0);
     const totalExpected = rows.reduce((s, r) => s + r.expectedRevenue, 0);
+    const totalInvoices = rows.reduce((s, r) => s + r.invoices, 0);
+    const totalCreditNotes = rows.reduce((s, r) => s + r.creditNotes, 0);
 
     return {
       month,
@@ -1195,9 +1321,18 @@ export class AdminReportsService {
       asOfDate,
       idealPct,
       rows,
+      groups,
       totals: {
+        invoices: totalInvoices,
+        creditNotes: totalCreditNotes,
         budgetKilos: totalBudgetKilos,
         kilosSold: totalKilos,
+        cutsRevenue: rows.reduce((s, r) => s + r.cutsRevenue, 0),
+        cutsKilos: rows.reduce((s, r) => s + r.cutsKilos, 0),
+        channelsRevenue: rows.reduce((s, r) => s + r.channelsRevenue, 0),
+        channelsKilos: rows.reduce((s, r) => s + r.channelsKilos, 0),
+        subproductsRevenue: rows.reduce((s, r) => s + r.subproductsRevenue, 0),
+        subproductsKilos: rows.reduce((s, r) => s + r.subproductsKilos, 0),
         kilosPct:
           totalBudgetKilos > 0 ? (totalKilos / totalBudgetKilos) * 100 : null,
         revenue: totalRevenue,
@@ -1215,8 +1350,14 @@ export class AdminReportsService {
     companyId: string,
     month: number,
     year: number,
+    sellerCodes?: readonly string[],
   ): Promise<{ buffer: Buffer; month: number; year: number }> {
-    const data = await this.getSellerSalesReport(companyId, month, year);
+    const data = await this.getSellerSalesReport(
+      companyId,
+      month,
+      year,
+      sellerCodes,
+    );
     const buffer = await buildSellerSalesReportPdf(data);
     return { buffer, month: data.month, year: data.year };
   }
@@ -1226,8 +1367,14 @@ export class AdminReportsService {
     companyId: string,
     month: number,
     year: number,
+    sellerCodes?: readonly string[],
   ): Promise<{ buffer: Buffer; month: number; year: number }> {
-    const data = await this.getSellerSalesReport(companyId, month, year);
+    const data = await this.getSellerSalesReport(
+      companyId,
+      month,
+      year,
+      sellerCodes,
+    );
     const buffer = buildSellerSalesReportExcel(data);
     return { buffer, month: data.month, year: data.year };
   }

@@ -294,11 +294,20 @@ export function buildSellerSalesReportExcel(
     [`Corte: ${data.asOfDate}  ·  % ideal: ${data.idealPct.toFixed(2)}%`],
     [],
     [
+      'Grupo',
       'Vendedor',
+      'Facturas',
+      'Notas crédito',
       `Valor Prom. Kilo (${data.prevMonthLabel})`,
       'Ppto Kilo',
+      'Kilos cortes',
+      'Kilos canales',
+      'Kilos subproductos',
       'Kilos Vendidos',
       '% Cump. Kilos',
+      'Venta cortes',
+      'Venta canales',
+      'Venta subproductos',
       'Venta Acumulada',
       'Venta Esperada',
       '% Cump. Pesos',
@@ -308,11 +317,20 @@ export function buildSellerSalesReportExcel(
 
   for (const r of data.rows) {
     aoa.push([
+      r.group,
       r.name,
+      r.invoices,
+      r.creditNotes,
       Math.round(r.avgKiloPrev),
       r.budgetKilos,
+      r.cutsKilos,
+      r.channelsKilos,
+      r.subproductsKilos,
       r.kilosSold,
       r.kilosPct == null ? '' : Number(r.kilosPct.toFixed(2)),
+      Math.round(r.cutsRevenue),
+      Math.round(r.channelsRevenue),
+      Math.round(r.subproductsRevenue),
       Math.round(r.revenue),
       Math.round(r.expectedRevenue),
       r.revenuePct == null ? '' : Number(r.revenuePct.toFixed(2)),
@@ -323,12 +341,21 @@ export function buildSellerSalesReportExcel(
   aoa.push([]);
   aoa.push([
     'TOTAL',
+    '',
+    data.totals.invoices,
+    data.totals.creditNotes,
     Math.round(data.totals.avgKiloPrev),
     data.totals.budgetKilos,
+    data.totals.cutsKilos,
+    data.totals.channelsKilos,
+    data.totals.subproductsKilos,
     data.totals.kilosSold,
     data.totals.kilosPct == null
       ? ''
       : Number(data.totals.kilosPct.toFixed(2)),
+    Math.round(data.totals.cutsRevenue),
+    Math.round(data.totals.channelsRevenue),
+    Math.round(data.totals.subproductsRevenue),
     Math.round(data.totals.revenue),
     Math.round(data.totals.expectedRevenue),
     data.totals.revenuePct == null
@@ -338,10 +365,50 @@ export function buildSellerSalesReportExcel(
   ]);
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  setColumnWidths(ws, [32, 18, 12, 14, 12, 18, 18, 12, 18]);
+  setColumnWidths(ws, [18, 32, 12, 14, 18, 12, 14, 14, 17, 14, 12, 18, 18, 20, 18, 18, 12, 18]);
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Ventas por vendedor');
+
+  const groupRows: (string | number)[][] = [
+    [
+      'Grupo',
+      'Vendedores',
+      'Facturas',
+      'Notas crédito',
+      'Ppto kilos',
+      'Kilos vendidos',
+      'Cortes kg',
+      'Canales kg',
+      'Subproductos kg',
+      'Cortes venta',
+      'Canales venta',
+      'Subproductos venta',
+      'Venta total',
+      'Venta esperada',
+    ],
+  ];
+  for (const group of data.groups) {
+    groupRows.push([
+      group.group,
+      group.sellers,
+      group.invoices,
+      group.creditNotes,
+      group.budgetKilos,
+      group.kilosSold,
+      group.cutsKilos,
+      group.channelsKilos,
+      group.subproductsKilos,
+      Math.round(group.cutsRevenue),
+      Math.round(group.channelsRevenue),
+      Math.round(group.subproductsRevenue),
+      Math.round(group.revenue),
+      Math.round(group.expectedRevenue),
+    ]);
+  }
+  const groupSheet = XLSX.utils.aoa_to_sheet(groupRows);
+  setColumnWidths(groupSheet, [22, 12, 12, 15, 14, 16, 14, 14, 18, 18, 18, 21, 18, 18]);
+  XLSX.utils.book_append_sheet(wb, groupSheet, 'Resumen grupos');
 
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
 }

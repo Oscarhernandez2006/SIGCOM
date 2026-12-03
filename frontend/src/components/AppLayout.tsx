@@ -48,6 +48,7 @@ const sellerNav = [
   { to: '/cotizaciones', label: 'Cotizaciones', icon: FileText },
   { to: '/clientes', label: 'Cartera de Clientes', icon: Users },
   { to: '/disponibilidad', label: 'Disponibilidad', icon: Boxes },
+  { to: '/equipo/ventas', label: 'Ventas · Call Center', icon: FileBarChart },
 ];
 
 /**
