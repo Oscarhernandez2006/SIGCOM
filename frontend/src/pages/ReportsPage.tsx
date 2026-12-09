@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   FileBarChart,
-  Building2,
   Calendar,
   Download,
   FileSpreadsheet,
@@ -83,6 +82,32 @@ function errorMessage(err: unknown): string {
     );
   }
   return 'No se pudo generar el reporte.';
+}
+
+function CompanyField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex w-full flex-col gap-1.5 sm:w-[190px]">
+      <span className="text-[12px] font-bold text-[#4B5563]">Compañía</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={SELECT_INPUT}
+        style={FIELD_STYLE}
+      >
+        {COMPANIES.map((company) => (
+          <option key={company.id} value={company.id}>
+            {company.name} · #{company.id}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 type ReportKey =
@@ -331,31 +356,10 @@ function InventoryReportBody() {
 
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
         <div className="flex flex-wrap items-end gap-3">
-          {/* Compañía */}
-          <div className="min-w-[280px] flex-1 space-y-1.5">
-            <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
-            <div className="flex flex-wrap gap-2">
-          {COMPANIES.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setCompanyId(c.id)}
-              className={cn(
-                'flex h-9 items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold transition-colors',
-                companyId === c.id
-                  ? 'border-[#1E9B50] bg-[#1E9B50] text-white'
-                  : 'border-[#E2E8F0] bg-white text-[#4B5563] hover:bg-[#F4FAF6]',
-              )}
-            >
-              <Building2 className="h-4 w-4" />
-              {c.name}
-              <span className="text-xs opacity-70">#{c.id}</span>
-            </button>
-          ))}
-            </div>
-          </div>
+          <CompanyField value={companyId} onChange={setCompanyId} />
 
           {/* Fecha */}
-          <div className="w-full space-y-1.5 sm:w-[190px]">
+          <div className="w-full space-y-1.5 sm:w-[150px]">
             <label className="text-[12px] font-bold text-[#4B5563]">Día del reporte</label>
             <div className="relative">
               <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
@@ -554,37 +558,17 @@ function ProductSalesReportBody() {
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
         <div className="flex flex-wrap items-end gap-3">
           {/* Compañía */}
-          <div className="min-w-[280px] flex-1 space-y-1.5">
-            <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
-            <div className="flex flex-wrap gap-2">
-          {COMPANIES.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setCompanyId(c.id)}
-              className={cn(
-                'flex h-9 items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold transition-colors',
-                companyId === c.id
-                  ? 'border-[#1E9B50] bg-[#1E9B50] text-white'
-                  : 'border-[#E2E8F0] bg-white text-[#4B5563] hover:bg-[#F4FAF6]',
-              )}
-            >
-              <Building2 className="h-4 w-4" />
-              {c.name}
-              <span className="text-xs opacity-70">#{c.id}</span>
-            </button>
-          ))}
-            </div>
-          </div>
+          <CompanyField value={companyId} onChange={setCompanyId} />
 
           {/* Rango de fechas */}
-          <div className="w-full space-y-1.5 sm:w-[175px]">
+          <div className="w-full space-y-1.5 sm:w-[150px]">
             <label className="text-[12px] font-bold text-[#4B5563]">Desde</label>
             <div className="relative">
               <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
               <input type="date" value={from} max={to || todayStr()} onChange={(e) => setFrom(e.target.value)} className={DATE_INPUT} style={FIELD_STYLE} />
             </div>
           </div>
-          <div className="w-full space-y-1.5 sm:w-[175px]">
+          <div className="w-full space-y-1.5 sm:w-[150px]">
             <label className="text-[12px] font-bold text-[#4B5563]">Hasta</label>
             <div className="relative">
               <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
@@ -823,31 +807,11 @@ function SalesSummaryReportBody() {
       </div>
 
       {/* Compañía */}
-      <div className="min-w-[280px] flex-1 space-y-1.5">
-        <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
-        <div className="flex flex-wrap gap-2">
-          {COMPANIES.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setCompanyId(c.id)}
-              className={cn(
-                'flex h-9 items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold transition-colors',
-                companyId === c.id
-                  ? 'border-[#1E9B50] bg-[#1E9B50] text-white'
-                  : 'border-[#E2E8F0] bg-white text-[#4B5563] hover:bg-[#F4FAF6]',
-              )}
-            >
-              <Building2 className="h-4 w-4" />
-              {c.name}
-              <span className="text-xs opacity-70">#{c.id}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <CompanyField value={companyId} onChange={setCompanyId} />
 
       {/* Rango de fechas */}
       <div className="flex flex-wrap gap-2">
-        <div className="w-full space-y-1.5 sm:w-[165px]">
+        <div className="w-full space-y-1.5 sm:w-[150px]">
           <label className="text-[12px] font-bold text-[#4B5563]">Desde</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
@@ -861,7 +825,7 @@ function SalesSummaryReportBody() {
             />
           </div>
         </div>
-        <div className="w-full space-y-1.5 sm:w-[165px]">
+        <div className="w-full space-y-1.5 sm:w-[150px]">
           <label className="text-[12px] font-bold text-[#4B5563]">Hasta</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
@@ -899,24 +863,28 @@ function SalesSummaryReportBody() {
         <BrandButton
           className="h-10"
           variant="outline"
+          title="Exportar PDF"
+          aria-label="Exportar PDF"
           onClick={() => handleExport('pdf')}
           disabled={exporting !== null}
         >
           <Download
             className={cn('h-4 w-4', exporting === 'pdf' && 'animate-pulse')}
           />
-          Exportar PDF
+          PDF
         </BrandButton>
         <BrandButton
           className="h-10"
           variant="outline"
+          title="Exportar Excel"
+          aria-label="Exportar Excel"
           onClick={() => handleExport('excel')}
           disabled={exporting !== null}
         >
           <FileSpreadsheet
             className={cn('h-4 w-4', exporting === 'excel' && 'animate-pulse')}
           />
-          Exportar Excel
+          Excel
         </BrandButton>
         <span className="text-xs text-[#6B7280]">
           {COMPANIES.find((c) => c.id === companyId)?.name} ·{' '}
@@ -1118,31 +1086,11 @@ function SellerRankingReportBody() {
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
         <div className="flex flex-wrap items-end gap-3">
       {/* Compañía */}
-      <div className="min-w-[280px] flex-1 space-y-1.5">
-        <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
-        <div className="flex flex-wrap gap-2">
-          {COMPANIES.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setCompanyId(c.id)}
-              className={cn(
-                'flex h-9 items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold transition-colors',
-                companyId === c.id
-                  ? 'border-[#1E9B50] bg-[#1E9B50] text-white'
-                  : 'border-[#E2E8F0] bg-white text-[#4B5563] hover:bg-[#F4FAF6]',
-              )}
-            >
-              <Building2 className="h-4 w-4" />
-              {c.name}
-              <span className="text-xs opacity-70">#{c.id}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <CompanyField value={companyId} onChange={setCompanyId} />
 
       {/* Rango de fechas */}
       <div className="flex flex-wrap gap-2">
-        <div className="w-full space-y-1.5 sm:w-[165px]">
+        <div className="w-full space-y-1.5 sm:w-[150px]">
           <label className="text-[12px] font-bold text-[#4B5563]">Desde</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
@@ -1156,7 +1104,7 @@ function SellerRankingReportBody() {
             />
           </div>
         </div>
-        <div className="w-full space-y-1.5 sm:w-[165px]">
+        <div className="w-full space-y-1.5 sm:w-[150px]">
           <label className="text-[12px] font-bold text-[#4B5563]">Hasta</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
@@ -1194,24 +1142,28 @@ function SellerRankingReportBody() {
         <BrandButton
           className="h-10"
           variant="outline"
+          title="Exportar PDF"
+          aria-label="Exportar PDF"
           onClick={() => handleExport('pdf')}
           disabled={exporting !== null}
         >
           <Download
             className={cn('h-4 w-4', exporting === 'pdf' && 'animate-pulse')}
           />
-          Exportar PDF
+          PDF
         </BrandButton>
         <BrandButton
           className="h-10"
           variant="outline"
+          title="Exportar Excel"
+          aria-label="Exportar Excel"
           onClick={() => handleExport('excel')}
           disabled={exporting !== null}
         >
           <FileSpreadsheet
             className={cn('h-4 w-4', exporting === 'excel' && 'animate-pulse')}
           />
-          Exportar Excel
+          Excel
         </BrandButton>
         <span className="text-xs text-[#6B7280]">
           {COMPANIES.find((c) => c.id === companyId)?.name} ·{' '}
@@ -1424,35 +1376,18 @@ function SellerProductReportBody() {
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
         <div className="flex flex-wrap items-end gap-3">
       {/* Compañía */}
-      <div className="min-w-[280px] flex-1 space-y-1.5">
-        <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
-        <div className="flex flex-wrap gap-2">
-          {COMPANIES.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => {
-                setCompanyId(c.id);
-                setSellerId('');
-                setSku('');
-              }}
-              className={cn(
-                'flex h-9 items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold transition-colors',
-                companyId === c.id
-                  ? 'border-[#1E9B50] bg-[#1E9B50] text-white'
-                  : 'border-[#E2E8F0] bg-white text-[#4B5563] hover:bg-[#F4FAF6]',
-              )}
-            >
-              <Building2 className="h-4 w-4" />
-              {c.name}
-              <span className="text-xs opacity-70">#{c.id}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <CompanyField
+        value={companyId}
+        onChange={(value) => {
+          setCompanyId(value);
+          setSellerId('');
+          setSku('');
+        }}
+      />
 
       {/* Rango de fechas */}
       <div className="flex flex-wrap gap-2">
-        <div className="w-full space-y-1.5 sm:w-[165px]">
+        <div className="w-full space-y-1.5 sm:w-[150px]">
           <label className="text-[12px] font-bold text-[#4B5563]">Desde</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
@@ -1466,7 +1401,7 @@ function SellerProductReportBody() {
             />
           </div>
         </div>
-        <div className="w-full space-y-1.5 sm:w-[165px]">
+        <div className="w-full space-y-1.5 sm:w-[150px]">
           <label className="text-[12px] font-bold text-[#4B5563]">Hasta</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
@@ -1483,7 +1418,7 @@ function SellerProductReportBody() {
       </div>
 
       {/* Filtros vendedor / producto */}
-      <div className="flex min-w-[360px] flex-1 flex-wrap gap-2">
+      <div className="flex min-w-[320px] flex-1 flex-wrap gap-2">
         <div className="min-w-[170px] flex-1 space-y-1.5">
           <label className="text-[12px] font-bold text-[#4B5563]">Vendedor</label>
           <select
@@ -1550,24 +1485,28 @@ function SellerProductReportBody() {
         <BrandButton
           className="h-10"
           variant="outline"
+          title="Exportar PDF"
+          aria-label="Exportar PDF"
           onClick={() => handleExport('pdf')}
           disabled={exporting !== null}
         >
           <Download
             className={cn('h-4 w-4', exporting === 'pdf' && 'animate-pulse')}
           />
-          Exportar PDF
+          PDF
         </BrandButton>
         <BrandButton
           className="h-10"
           variant="outline"
+          title="Exportar Excel"
+          aria-label="Exportar Excel"
           onClick={() => handleExport('excel')}
           disabled={exporting !== null}
         >
           <FileSpreadsheet
             className={cn('h-4 w-4', exporting === 'excel' && 'animate-pulse')}
           />
-          Exportar Excel
+          Excel
         </BrandButton>
         <span className="text-xs text-[#6B7280]">
           {COMPANIES.find((c) => c.id === companyId)?.name} ·{' '}
@@ -1748,34 +1687,17 @@ function ProductSellerReportBody() {
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
         <div className="flex flex-wrap items-end gap-3">
       {/* Compañía */}
-      <div className="min-w-[280px] flex-1 space-y-1.5">
-        <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
-        <div className="flex flex-wrap gap-2">
-          {COMPANIES.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => {
-                setCompanyId(c.id);
-                setSku('');
-              }}
-              className={cn(
-                'flex h-9 items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold transition-colors',
-                companyId === c.id
-                  ? 'border-[#1E9B50] bg-[#1E9B50] text-white'
-                  : 'border-[#E2E8F0] bg-white text-[#4B5563] hover:bg-[#F4FAF6]',
-              )}
-            >
-              <Building2 className="h-4 w-4" />
-              {c.name}
-              <span className="text-xs opacity-70">#{c.id}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <CompanyField
+        value={companyId}
+        onChange={(value) => {
+          setCompanyId(value);
+          setSku('');
+        }}
+      />
 
       {/* Rango de fechas */}
       <div className="flex flex-wrap gap-2">
-        <div className="w-full space-y-1.5 sm:w-[165px]">
+        <div className="w-full space-y-1.5 sm:w-[150px]">
           <label className="text-[12px] font-bold text-[#4B5563]">Desde</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
@@ -1789,7 +1711,7 @@ function ProductSellerReportBody() {
             />
           </div>
         </div>
-        <div className="w-full space-y-1.5 sm:w-[165px]">
+        <div className="w-full space-y-1.5 sm:w-[150px]">
           <label className="text-[12px] font-bold text-[#4B5563]">Hasta</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
@@ -1850,24 +1772,28 @@ function ProductSellerReportBody() {
         <BrandButton
           className="h-10"
           variant="outline"
+          title="Exportar PDF"
+          aria-label="Exportar PDF"
           onClick={() => handleExport('pdf')}
           disabled={exporting !== null}
         >
           <Download
             className={cn('h-4 w-4', exporting === 'pdf' && 'animate-pulse')}
           />
-          Exportar PDF
+          PDF
         </BrandButton>
         <BrandButton
           className="h-10"
           variant="outline"
+          title="Exportar Excel"
+          aria-label="Exportar Excel"
           onClick={() => handleExport('excel')}
           disabled={exporting !== null}
         >
           <FileSpreadsheet
             className={cn('h-4 w-4', exporting === 'excel' && 'animate-pulse')}
           />
-          Exportar Excel
+          Excel
         </BrandButton>
         <span className="text-xs text-[#6B7280]">
           {COMPANIES.find((c) => c.id === companyId)?.name} ·{' '}
@@ -2178,27 +2104,7 @@ function SellerSalesReportBody() {
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
         <div className="flex flex-wrap items-end gap-3">
       {/* Compañía */}
-      <div className="min-w-[280px] flex-1 space-y-1.5">
-        <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
-        <div className="flex flex-wrap gap-2">
-          {COMPANIES.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setCompanyId(c.id)}
-              className={cn(
-                'flex h-9 items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold transition-colors',
-                companyId === c.id
-                  ? 'border-[#1E9B50] bg-[#1E9B50] text-white'
-                  : 'border-[#E2E8F0] bg-white text-[#4B5563] hover:bg-[#F4FAF6]',
-              )}
-            >
-              <Building2 className="h-4 w-4" />
-              {c.name}
-              <span className="text-xs opacity-70">#{c.id}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <CompanyField value={companyId} onChange={setCompanyId} />
 
       {/* Mes */}
       <div className="w-full space-y-1.5 sm:w-[200px]">
@@ -2238,24 +2144,28 @@ function SellerSalesReportBody() {
         <BrandButton
           className="h-10"
           variant="outline"
+          title="Exportar PDF"
+          aria-label="Exportar PDF"
           onClick={() => handleExport('pdf')}
           disabled={exporting !== null}
         >
           <Download
             className={cn('h-4 w-4', exporting === 'pdf' && 'animate-pulse')}
           />
-          Exportar PDF
+          PDF
         </BrandButton>
         <BrandButton
           className="h-10"
           variant="outline"
+          title="Exportar Excel"
+          aria-label="Exportar Excel"
           onClick={() => handleExport('excel')}
           disabled={exporting !== null}
         >
           <FileSpreadsheet
             className={cn('h-4 w-4', exporting === 'excel' && 'animate-pulse')}
           />
-          Exportar Excel
+          Excel
         </BrandButton>
       </div>
         </div>
@@ -2544,7 +2454,7 @@ function VendorProductSalesReportBody() {
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
         <div className="flex flex-wrap items-end gap-3">
         {/* Mes y día */}
-        <div className="w-full space-y-1.5 sm:w-[190px]">
+        <div className="w-full space-y-1.5 sm:w-[175px]">
           <label className="text-[12px] font-bold text-[#4B5563]">Mes (período)</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
@@ -2559,7 +2469,7 @@ function VendorProductSalesReportBody() {
             />
           </div>
         </div>
-        <div className="w-full space-y-1.5 sm:w-[190px]">
+        <div className="w-full space-y-1.5 sm:w-[175px]">
           <label className="text-[12px] font-bold text-[#4B5563]">Día (opcional)</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
@@ -2601,24 +2511,28 @@ function VendorProductSalesReportBody() {
         <BrandButton
           className="h-10"
           variant="outline"
+          title="Exportar PDF"
+          aria-label="Exportar PDF"
           onClick={() => handleExport('pdf')}
           disabled={exporting !== null}
         >
           <Download
             className={cn('h-4 w-4', exporting === 'pdf' && 'animate-pulse')}
           />
-          Exportar PDF
+          PDF
         </BrandButton>
         <BrandButton
           className="h-10"
           variant="outline"
+          title="Exportar Excel"
+          aria-label="Exportar Excel"
           onClick={() => handleExport('excel')}
           disabled={exporting !== null}
         >
           <FileSpreadsheet
             className={cn('h-4 w-4', exporting === 'excel' && 'animate-pulse')}
           />
-          Exportar Excel
+          Excel
         </BrandButton>
       </div>
         </div>
