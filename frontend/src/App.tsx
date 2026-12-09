@@ -67,6 +67,7 @@ function App() {
         <Route path="inventario" element={<InventoryPage />} />
         <Route path="pedidos" element={<AdminOrdersPage />} />
         <Route path="reportes" element={<ReportsPage />} />
+        <Route path="reportes/:reportKey" element={<ReportsPage />} />
         <Route path="reportes/ventas-por-vendedor" element={<VentasPorVendedorPage />} />
         <Route path="descargar-pedidos" element={<DownloadOrdersPage />} />
         <Route

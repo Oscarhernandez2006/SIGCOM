@@ -1,4 +1,7 @@
 import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
+import { existsSync, readFileSync } from 'fs';
+import { join } from 'path';
 import { InventoryReportData } from './inventory-report';
 import { ProductSalesReportData } from './product-sales-report';
 import { SalesSummaryReportData } from './sales-summary-report';
@@ -20,9 +23,222 @@ function setColumnWidths(ws: XLSX.WorkSheet, widths: number[]): void {
   ws['!cols'] = widths.map((wch) => ({ wch }));
 }
 
+/** Aplica identidad visual, filtro, formatos y opciones de impresión al libro. */
+async function finalizeReportWorkbook(
+  workbook: XLSX.WorkBook,
+): Promise<Buffer> {
+  const raw = XLSX.write(workbook, {
+    type: 'buffer',
+    bookType: 'xlsx',
+  }) as Buffer;
+  const styled = new ExcelJS.Workbook();
+  await styled.xlsx.load(
+    raw as unknown as Parameters<typeof styled.xlsx.load>[0],
+  );
+  styled.creator = 'SIGCOM';
+  styled.subject = 'Reporte comercial';
+
+  const logoPath = [
+    join('/usr/share/nginx/html', 'sigcom-logo.png'),
+    join(process.cwd(), '../frontend/public/sigcom-logo.png'),
+    join(process.cwd(), 'frontend/public/sigcom-logo.png'),
+  ].find((candidate) => existsSync(candidate));
+  const logoId = logoPath
+    ? styled.addImage({
+        buffer: readFileSync(logoPath),
+        extension: 'png',
+      } as unknown as Parameters<typeof styled.addImage>[0])
+    : undefined;
+
+  for (const sheet of styled.worksheets) {
+    const originalLastColumn = Math.max(sheet.columnCount, 1);
+    const rowCount = Math.max(sheet.rowCount, 3);
+    sheet.spliceColumns(
+      1,
+      0,
+      Array.from({ length: rowCount }, () => null),
+    );
+    sheet.getColumn(1).width = 22;
+    sheet.getColumn(1).alignment = { vertical: 'middle', horizontal: 'center' };
+
+    const lastColumn = Math.max(originalLastColumn + 1, 2);
+    for (const rowNumber of [1, 2, 3]) {
+      const row = sheet.getRow(rowNumber);
+      if (rowNumber === 1) row.height = 34;
+      if (rowNumber === 2) row.height = 22;
+      if (rowNumber === 3) row.height = 20;
+      for (let column = 2; column <= lastColumn; column++) {
+        const cell = row.getCell(column);
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: {
+            argb:
+              rowNumber === 1
+                ? 'FF14532D'
+                : rowNumber === 2
+                  ? 'FFE8F5EC'
+                  : 'FFF4FAF6',
+          },
+        };
+        cell.font = {
+          name: 'Aptos',
+          size: rowNumber === 1 ? 16 : rowNumber === 2 ? 11 : 10,
+          bold: true,
+          color: { argb: rowNumber === 1 ? 'FFFFFFFF' : 'FF14532D' },
+        };
+        cell.alignment = { vertical: 'middle', horizontal: 'left' };
+      }
+      if (lastColumn > 2 && row.getCell(2).value && rowNumber <= 3) {
+        sheet.mergeCells(rowNumber, 2, rowNumber, lastColumn);
+      }
+    }
+
+    if (logoId !== undefined) {
+      sheet.addImage(logoId, {
+        tl: { col: 0.15, row: 0.12 },
+        ext: { width: 128, height: 56 },
+      });
+    } else {
+      const logoText = sheet.getCell('A1');
+      logoText.value = 'SIGCOM';
+      logoText.font = {
+        name: 'Aptos Display',
+        size: 14,
+        bold: true,
+        color: { argb: 'FF15803D' },
+      };
+    }
+
+    const searchEnd = Math.min(rowCount, 24);
+    let headerRow = 0;
+    let maxCells = 2;
+    for (let index = 4; index <= searchEnd; index++) {
+      const count = sheet.getRow(index).actualCellCount;
+      if (count > maxCells) {
+        maxCells = count;
+        headerRow = index;
+      }
+    }
+
+    if (headerRow > 0) {
+      const header = sheet.getRow(headerRow);
+      header.height = 27;
+      header.eachCell((cell) => {
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FF15803D' },
+        };
+        cell.font = {
+          name: 'Aptos',
+          size: 10,
+          bold: true,
+          color: { argb: 'FFFFFFFF' },
+        };
+        cell.alignment = {
+          vertical: 'middle',
+          horizontal: 'center',
+          wrapText: true,
+        };
+        cell.border = {
+          bottom: { style: 'medium', color: { argb: 'FF14532D' } },
+        };
+      });
+
+      let endRow = headerRow;
+      for (
+        let rowNumber = headerRow + 1;
+        rowNumber <= sheet.rowCount;
+        rowNumber++
+      ) {
+        const row = sheet.getRow(rowNumber);
+        if (row.actualCellCount === 0) break;
+        endRow = rowNumber;
+        const firstValue = row.getCell(2).text.trim().toUpperCase();
+        const isTotal = firstValue.startsWith('TOTAL');
+        row.height = 20;
+        row.eachCell((cell) => {
+          cell.font = {
+            name: 'Aptos',
+            size: 10,
+            bold: isTotal,
+            color: { argb: 'FF1F2937' },
+          };
+          cell.border = {
+            bottom: { style: 'hair', color: { argb: 'FFE2E8F0' } },
+          };
+          if (isTotal) {
+            cell.fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: 'FFE8F5EC' },
+            };
+          } else if (rowNumber % 2 === 0) {
+            cell.fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: 'FFF8FBF9' },
+            };
+          }
+        });
+      }
+
+      for (let column = 2; column <= lastColumn; column++) {
+        const label = header.getCell(column).text.toLowerCase();
+        const format = label.includes('%')
+          ? '0.00"%"'
+          : /venta|ingreso|precio|costo|valor/.test(label)
+            ? '"$"#,##0.00;[Red]-"$"#,##0.00'
+            : /kilo|cantidad|unidades|stock|vendido|ppto|peso/.test(label)
+              ? '#,##0.000'
+              : /factura|nota|pedido|línea/.test(label)
+                ? '#,##0'
+                : undefined;
+        if (format) {
+          for (
+            let rowNumber = headerRow + 1;
+            rowNumber <= endRow;
+            rowNumber++
+          ) {
+            sheet.getRow(rowNumber).getCell(column).numFmt = format;
+          }
+        }
+      }
+
+      sheet.autoFilter = {
+        from: { row: headerRow, column: 2 },
+        to: { row: endRow, column: lastColumn },
+      };
+      sheet.views = [{ state: 'frozen', ySplit: headerRow }];
+    }
+
+    sheet.pageSetup = {
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      paperSize: 9,
+      margins: {
+        left: 0.25,
+        right: 0.25,
+        top: 0.5,
+        bottom: 0.5,
+        header: 0.2,
+        footer: 0.2,
+      },
+    };
+  }
+
+  return Buffer.from(await styled.xlsx.writeBuffer());
+}
+
 /** Genera el Excel del resumen de inventario por día. */
-export function buildInventoryReportExcel(data: InventoryReportData): Buffer {
-  const companyName = COMPANY_NAMES[data.companyId] ?? `Compañía ${data.companyId}`;
+export async function buildInventoryReportExcel(
+  data: InventoryReportData,
+): Promise<Buffer> {
+  const companyName =
+    COMPANY_NAMES[data.companyId] ?? `Compañía ${data.companyId}`;
 
   const aoa: (string | number)[][] = [
     ['Resumen de inventario por día'],
@@ -49,13 +265,13 @@ export function buildInventoryReportExcel(data: InventoryReportData): Buffer {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Inventario');
 
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  return finalizeReportWorkbook(wb);
 }
 
 /** Genera el Excel de productos vendidos (una hoja por compañía). */
-export function buildProductSalesReportExcel(
+export async function buildProductSalesReportExcel(
   data: ProductSalesReportData,
-): Buffer {
+): Promise<Buffer> {
   const wb = XLSX.utils.book_new();
 
   for (const company of data.companies) {
@@ -95,13 +311,13 @@ export function buildProductSalesReportExcel(
     );
   }
 
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  return finalizeReportWorkbook(wb);
 }
 
 /** Genera el Excel del resumen de ventas por cliente o por producto. */
-export function buildSalesSummaryReportExcel(
+export async function buildSalesSummaryReportExcel(
   data: SalesSummaryReportData,
-): Buffer {
+): Promise<Buffer> {
   const byCustomer = data.groupBy === 'customer';
   const title = byCustomer
     ? 'Resumen de ventas por cliente'
@@ -121,7 +337,13 @@ export function buildSalesSummaryReportExcel(
     if (byCustomer) {
       aoa.push([r.reference, r.name, r.orders ?? 0, r.units, r.revenue]);
     } else {
-      aoa.push([r.reference, r.name, r.unitOfMeasure ?? '', r.units, r.revenue]);
+      aoa.push([
+        r.reference,
+        r.name,
+        r.unitOfMeasure ?? '',
+        r.units,
+        r.revenue,
+      ]);
     }
   }
 
@@ -139,15 +361,19 @@ export function buildSalesSummaryReportExcel(
   setColumnWidths(ws, [18, 44, 12, 12, 16]);
 
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, byCustomer ? 'Por cliente' : 'Por producto');
+  XLSX.utils.book_append_sheet(
+    wb,
+    ws,
+    byCustomer ? 'Por cliente' : 'Por producto',
+  );
 
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  return finalizeReportWorkbook(wb);
 }
 
 /** Genera el Excel del ranking de vendedores. */
-export function buildSellerRankingReportExcel(
+export async function buildSellerRankingReportExcel(
   data: SellerRankingReportData,
-): Buffer {
+): Promise<Buffer> {
   const aoa: (string | number)[][] = [
     ['Ranking de vendedores'],
     [data.companyName],
@@ -180,13 +406,13 @@ export function buildSellerRankingReportExcel(
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Ranking');
 
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  return finalizeReportWorkbook(wb);
 }
 
 /** Genera el Excel del reporte vendedor–producto. */
-export function buildSellerProductReportExcel(
+export async function buildSellerProductReportExcel(
   data: SellerProductReportData,
-): Buffer {
+): Promise<Buffer> {
   const aoa: (string | number)[][] = [
     ['Ventas por vendedor y producto'],
     [data.companyName],
@@ -230,12 +456,12 @@ export function buildSellerProductReportExcel(
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Vendedor-Producto');
 
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  return finalizeReportWorkbook(wb);
 }
 
-export function buildProductSellerReportExcel(
+export async function buildProductSellerReportExcel(
   data: ProductSellerReportData,
-): Buffer {
+): Promise<Buffer> {
   const aoa: (string | number)[][] = [
     ['Mejor vendedor por producto'],
     [data.companyName],
@@ -280,13 +506,13 @@ export function buildProductSellerReportExcel(
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Producto-Vendedor');
 
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  return finalizeReportWorkbook(wb);
 }
 
 /** Genera el Excel del reporte de ventas por vendedor. */
-export function buildSellerSalesReportExcel(
+export async function buildSellerSalesReportExcel(
   data: SellerSalesReportData,
-): Buffer {
+): Promise<Buffer> {
   const aoa: (string | number)[][] = [
     ['Ventas por vendedor'],
     [data.companyName],
@@ -350,9 +576,7 @@ export function buildSellerSalesReportExcel(
     data.totals.channelsKilos,
     data.totals.subproductsKilos,
     data.totals.kilosSold,
-    data.totals.kilosPct == null
-      ? ''
-      : Number(data.totals.kilosPct.toFixed(2)),
+    data.totals.kilosPct == null ? '' : Number(data.totals.kilosPct.toFixed(2)),
     Math.round(data.totals.cutsRevenue),
     Math.round(data.totals.channelsRevenue),
     Math.round(data.totals.subproductsRevenue),
@@ -365,7 +589,10 @@ export function buildSellerSalesReportExcel(
   ]);
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  setColumnWidths(ws, [18, 32, 12, 14, 18, 12, 14, 14, 17, 14, 12, 18, 18, 20, 18, 18, 12, 18]);
+  setColumnWidths(
+    ws,
+    [18, 32, 12, 14, 18, 12, 14, 14, 17, 14, 12, 18, 18, 20, 18, 18, 12, 18],
+  );
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Ventas por vendedor');
@@ -407,15 +634,18 @@ export function buildSellerSalesReportExcel(
     ]);
   }
   const groupSheet = XLSX.utils.aoa_to_sheet(groupRows);
-  setColumnWidths(groupSheet, [22, 12, 12, 15, 14, 16, 14, 14, 18, 18, 18, 21, 18, 18]);
+  setColumnWidths(
+    groupSheet,
+    [22, 12, 12, 15, 14, 16, 14, 14, 18, 18, 18, 21, 18, 18],
+  );
   XLSX.utils.book_append_sheet(wb, groupSheet, 'Resumen grupos');
 
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  return finalizeReportWorkbook(wb);
 }
 
-export function buildVendorProductSalesReportExcel(
+export async function buildVendorProductSalesReportExcel(
   data: VendorProductSalesReportData,
-): Buffer {
+): Promise<Buffer> {
   const aoa: (string | number)[][] = [
     ['Ventas acumuladas por vendedor por producto'],
     [`Período: ${data.periodLabel}`],
@@ -460,6 +690,5 @@ export function buildVendorProductSalesReportExcel(
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Ventas por vendedor');
 
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  return finalizeReportWorkbook(wb);
 }
-

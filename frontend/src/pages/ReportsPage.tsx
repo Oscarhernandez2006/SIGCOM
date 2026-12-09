@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   FileBarChart,
   Building2,
@@ -19,6 +19,7 @@ import {
   UserSearch,
   Crown,
   BarChart3,
+  ArrowLeft,
 } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import {
@@ -49,7 +50,7 @@ import {
 } from '@/hooks/useAdminApi';
 import { COMPANIES } from '@/lib/companies';
 import { cn, formatCurrency } from '@/lib/utils';
-import { PageBackground, Hero, BrandButton, Modal } from '@/components/brand/PageShell';
+import { PageBackground, Hero, BrandButton } from '@/components/brand/PageShell';
 import { FadeIn } from '@/components/dashboard/primitives';
 import { BRAND } from '@/lib/brand';
 import { ResponsiveTable } from '@/components/brand/ResponsiveTable';
@@ -158,9 +159,65 @@ const REPORTS: {
   },
 ];
 
+const REPORT_BODIES: Record<ReportKey, React.ComponentType> = {
+  inventory: InventoryReportBody,
+  'product-sales': ProductSalesReportBody,
+  'sales-summary': SalesSummaryReportBody,
+  'seller-ranking': SellerRankingReportBody,
+  'seller-product': SellerProductReportBody,
+  'product-seller': ProductSellerReportBody,
+  'seller-sales': SellerSalesReportBody,
+  'vendor-product-sales': VendorProductSalesReportBody,
+};
+
 export function ReportsPage() {
   const navigate = useNavigate();
-  const [open, setOpen] = useState<ReportKey | null>(null);
+  const { reportKey } = useParams<{ reportKey?: string }>();
+  const selected = REPORTS.find((report) => report.key === reportKey);
+
+  if (selected) {
+    const ReportBody = REPORT_BODIES[selected.key];
+    return (
+      <PageBackground className="space-y-4">
+        <button
+          type="button"
+          onClick={() => navigate('/admin/reportes')}
+          className="inline-flex h-9 items-center gap-2 rounded-lg px-2 text-sm font-bold transition-colors hover:bg-white"
+          style={{ color: BRAND.primaryDark }}
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Todos los reportes
+        </button>
+        <Hero>
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15">
+              <selected.icon className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-xl font-extrabold leading-tight sm:text-2xl">{selected.title}</h2>
+              <p className="mt-1 text-sm font-semibold text-white/90">{selected.description}</p>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
+            <span className="rounded-full bg-white/[0.16] px-3 py-1">{selected.title}</span>
+            <span className="rounded-full bg-white/[0.16] px-3 py-1">PDF · Excel</span>
+          </div>
+        </Hero>
+        <ReportBody />
+      </PageBackground>
+    );
+  }
+
+  if (reportKey) {
+    return (
+      <PageBackground className="space-y-4">
+        <Hero><h2 className="text-xl font-extrabold">Reporte no encontrado</h2></Hero>
+        <BrandButton variant="outline" onClick={() => navigate('/admin/reportes')}>
+          <ArrowLeft className="h-4 w-4" /> Volver a reportes
+        </BrandButton>
+      </PageBackground>
+    );
+  }
 
   return (
     <PageBackground className="space-y-3.5">
@@ -180,11 +237,7 @@ export function ReportsPage() {
           <FadeIn key={r.key} index={i}>
             <button
               type="button"
-              onClick={() =>
-                r.key === 'seller-sales'
-                  ? navigate('/admin/reportes/ventas-por-vendedor')
-                  : setOpen(r.key)
-              }
+              onClick={() => navigate(`/admin/reportes/${r.key}`)}
               className="group flex h-full w-full items-start gap-3.5 rounded-2xl bg-white p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(30,155,80,0.12)]"
               style={{ border: `1px solid ${BRAND.border}CC`, color: BRAND.text }}
             >
@@ -209,146 +262,7 @@ export function ReportsPage() {
         ))}
       </div>
 
-      {open === 'inventory' && (
-        <ReportModalShell
-          title="Resumen de inventario por día"
-          icon={FileBarChart}
-          onClose={() => setOpen(null)}
-        >
-          <InventoryReportBody />
-        </ReportModalShell>
-      )}
-
-      {open === 'product-sales' && (
-        <ReportModalShell
-          title="Productos vendidos por compañía"
-          icon={ShoppingCart}
-          onClose={() => setOpen(null)}
-        >
-          <ProductSalesReportBody />
-        </ReportModalShell>
-      )}
-
-      {open === 'sales-summary' && (
-        <ReportModalShell
-          title="Resumen de ventas por cliente y producto"
-          icon={Users}
-          onClose={() => setOpen(null)}
-        >
-          <SalesSummaryReportBody />
-        </ReportModalShell>
-      )}
-
-      {open === 'seller-ranking' && (
-        <ReportModalShell
-          title="Ranking de vendedores"
-          icon={Trophy}
-          onClose={() => setOpen(null)}
-        >
-          <SellerRankingReportBody />
-        </ReportModalShell>
-      )}
-
-      {open === 'seller-product' && (
-        <ReportModalShell
-          title="Ventas por vendedor y producto"
-          icon={UserSearch}
-          onClose={() => setOpen(null)}
-        >
-          <SellerProductReportBody />
-        </ReportModalShell>
-      )}
-
-      {open === 'product-seller' && (
-        <ReportModalShell
-          title="Mejor vendedor por producto"
-          icon={Crown}
-          onClose={() => setOpen(null)}
-        >
-          <ProductSellerReportBody />
-        </ReportModalShell>
-      )}
-
-      {open === 'seller-sales' && (
-        <ReportModalShell
-          title="Ventas por vendedor (mensual)"
-          icon={BarChart3}
-          onClose={() => setOpen(null)}
-        >
-          <SellerSalesReportBody />
-        </ReportModalShell>
-      )}
-
-      {open === 'vendor-product-sales' && (
-        <ReportModalShell
-          title="Ventas acumuladas por vendedor por producto"
-          icon={UserSearch}
-          onClose={() => setOpen(null)}
-        >
-          <VendorProductSalesReportBody />
-        </ReportModalShell>
-      )}
     </PageBackground>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Marco del modal                                                     */
-/* ------------------------------------------------------------------ */
-
-function ReportModalShell({
-  title,
-  icon: Icon,
-  onClose,
-  children,
-}: {
-  title: string;
-  icon: typeof FileBarChart;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  // Cerrar con la tecla Escape.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  return (
-    <Modal onClose={onClose} className="max-w-5xl">
-      <div
-        className="flex items-center gap-3 px-5 py-4"
-        style={{ borderBottom: `1px solid ${BRAND.border}` }}
-      >
-        <span
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
-          style={{ background: `linear-gradient(135deg, ${BRAND.primaryDark}, ${BRAND.primary})` }}
-        >
-          <Icon className="h-5 w-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-lg font-extrabold tracking-[-0.3px]">{title}</h3>
-          <p className="text-xs" style={{ color: BRAND.textSoft }}>
-            Configura los filtros, consulta y exporta
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Cerrar"
-          className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-[#F4FAF6]"
-          style={{ color: BRAND.textMuted }}
-        >
-          <X className="h-5 w-5" />
-        </button>
-      </div>
-
-      <div className="flex-1 space-y-5 overflow-auto p-4 sm:p-5" style={{ backgroundColor: BRAND.background }}>
-        {children}
-      </div>
-    </Modal>
   );
 }
 
@@ -525,6 +439,16 @@ function InventoryReportBody() {
             <SummaryTile label="Vendido" value={num(data.summary.totalSold)} />
             <SummaryTile label="Stock total" value={num(data.summary.totalStock)} />
           </div>
+          <ReportBarChart
+            title="Referencias con mayor venta"
+            format="number"
+            rows={data.rows.map((row) => ({ label: `${row.sku} · ${row.name}`, value: row.sold }))}
+          />
+          <ReportBarChart
+            title="Referencias con mayor venta"
+            format="number"
+            rows={data.rows.map((row) => ({ label: `${row.sku} · ${row.name}`, value: row.sold }))}
+          />
 
           <ResponsiveTable className="rounded-2xl border border-[#E2E8F0] bg-white">
             <table className="w-full text-sm">
@@ -783,6 +707,14 @@ function ProductSalesReportBody() {
                 tone="ok"
               />
             </div>
+            <ReportBarChart
+              title={`Productos con mayores ingresos · ${company.companyName}`}
+              rows={company.rows.map((row) => ({ label: `${row.sku} · ${row.name}`, value: row.revenue }))}
+            />
+            <ReportBarChart
+              title={`Productos con mayores ingresos · ${company.companyName}`}
+              rows={company.rows.map((row) => ({ label: `${row.sku} · ${row.name}`, value: row.revenue }))}
+            />
 
             <ResponsiveTable className="rounded-2xl border border-[#E2E8F0] bg-white">
               <table className="w-full text-sm">
@@ -1095,6 +1027,10 @@ function SalesSummaryReportBody() {
               tone="ok"
             />
           </div>
+          <ReportBarChart
+            title={byCustomer ? 'Clientes con mayores ingresos' : 'Productos con mayores ingresos'}
+            rows={data.rows.map((row) => ({ label: row.name, value: row.revenue }))}
+          />
 
           {/* Búsqueda local */}
           <div className="relative max-w-xs">
@@ -1381,6 +1317,10 @@ function SellerRankingReportBody() {
               tone="ok"
             />
           </div>
+          <ReportBarChart
+            title="Ranking de ingresos por vendedor"
+            rows={data.rows.map((row) => ({ label: row.name, value: row.revenue }))}
+          />
 
           <ResponsiveTable className="rounded-2xl border border-[#E2E8F0] bg-white">
             <table className="w-full text-sm">
@@ -1725,6 +1665,10 @@ function SellerProductReportBody() {
               tone="ok"
             />
           </div>
+          <ReportBarChart
+            title="Ingresos por producto"
+            rows={combineReportChartRows(data.rows.map((row) => ({ label: row.productName, value: row.revenue })))}
+          />
 
           <ResponsiveTable className="rounded-2xl border border-[#E2E8F0] bg-white">
             <table className="w-full text-sm">
@@ -2022,6 +1966,10 @@ function ProductSellerReportBody() {
               tone="ok"
             />
           </div>
+          <ReportBarChart
+            title="Ingresos por vendedor"
+            rows={combineReportChartRows(data.rows.map((row) => ({ label: row.sellerName, value: row.revenue })))}
+          />
 
           <ResponsiveTable className="rounded-2xl border border-[#E2E8F0] bg-white">
             <table className="w-full text-sm">
@@ -2143,6 +2091,71 @@ function SummaryTile({
       </p>
     </div>
   );
+}
+
+function ReportBarChart({
+  title,
+  rows,
+  format = 'money',
+}: {
+  title: string;
+  rows: { label: string; value: number }[];
+  format?: 'money' | 'number';
+}) {
+  const top = [...rows]
+    .filter((row) => Number.isFinite(row.value) && row.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 7);
+  const max = Math.max(...top.map((row) => row.value), 1);
+
+  return (
+    <section
+      className="rounded-2xl bg-white p-4 sm:p-5"
+      style={{ border: `1px solid ${BRAND.border}` }}
+      aria-label={title}
+    >
+      <h3 className="mb-4 text-sm font-extrabold" style={{ color: BRAND.text }}>
+        {title}
+      </h3>
+      {top.length === 0 ? (
+        <p className="py-4 text-center text-sm" style={{ color: BRAND.textSoft }}>
+          Sin datos para graficar.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {top.map((row) => (
+            <div key={row.label} className="grid grid-cols-[minmax(90px,1fr)_2fr_auto] items-center gap-3">
+              <span className="truncate text-xs font-semibold" style={{ color: BRAND.textMuted }} title={row.label}>
+                {row.label}
+              </span>
+              <span className="h-2.5 overflow-hidden rounded-full" style={{ backgroundColor: BRAND.field }}>
+                <span
+                  className="block h-full rounded-full"
+                  style={{
+                    width: `${Math.max(3, (row.value / max) * 100)}%`,
+                    background: `linear-gradient(90deg, ${BRAND.primaryDark}, ${BRAND.primary})`,
+                  }}
+                />
+              </span>
+              <span className="min-w-[82px] text-right text-xs font-extrabold tabular-nums" style={{ color: BRAND.text }}>
+                {format === 'money' ? formatCurrency(row.value) : num(row.value)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function combineReportChartRows(
+  rows: { label: string; value: number }[],
+): { label: string; value: number }[] {
+  const totals = new Map<string, number>();
+  for (const row of rows) {
+    totals.set(row.label, (totals.get(row.label) ?? 0) + row.value);
+  }
+  return [...totals].map(([label, value]) => ({ label, value }));
 }
 
 /* ------------------------------------------------------------------ */
@@ -2333,6 +2346,14 @@ function SellerSalesReportBody() {
               value={`${data.idealPct.toFixed(2)}%`}
             />
           </div>
+          <ReportBarChart
+            title="Venta por grupo"
+            rows={data.groups.map((group) => ({ label: group.group, value: group.revenue }))}
+          />
+          <ReportBarChart
+            title="Venta por grupo"
+            rows={data.groups.map((group) => ({ label: group.group, value: group.revenue }))}
+          />
 
           <ResponsiveTable className="rounded-2xl border border-[#E2E8F0] bg-white">
             <table className="w-full text-sm">
@@ -2680,6 +2701,14 @@ function VendorProductSalesReportBody() {
               tone="ok"
             />
           </div>
+          <ReportBarChart
+            title="Venta neta por vendedor"
+            rows={data.sellers.map((seller) => ({ label: seller.name, value: seller.totalNet }))}
+          />
+          <ReportBarChart
+            title="Venta neta por vendedor"
+            rows={data.sellers.map((seller) => ({ label: seller.name, value: seller.totalNet }))}
+          />
 
           {data.sellers.length === 0 ? (
             <p className="rounded-lg border border-[#E2E8F0] px-3 py-8 text-center text-[#6B7280]">

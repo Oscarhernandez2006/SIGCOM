@@ -249,7 +249,7 @@ export class AdminReportsService {
     date?: string,
   ): Promise<{ buffer: Buffer; date: string }> {
     const data = await this.getInventoryReport(companyId, date);
-    const buffer = buildInventoryReportExcel(data);
+    const buffer = await buildInventoryReportExcel(data);
     return { buffer, date: data.date };
   }
 
@@ -348,7 +348,7 @@ export class AdminReportsService {
     companyId?: string,
   ): Promise<{ buffer: Buffer; from: string; to: string }> {
     const data = await this.getProductSalesReport(from, to, companyId);
-    const buffer = buildProductSalesReportExcel(data);
+    const buffer = await buildProductSalesReportExcel(data);
     return { buffer, from: data.from, to: data.to };
   }
 
@@ -479,7 +479,7 @@ export class AdminReportsService {
     to?: string,
   ): Promise<{ buffer: Buffer; from: string; to: string }> {
     const data = await this.getSalesSummaryReport(companyId, groupBy, from, to);
-    const buffer = buildSalesSummaryReportExcel(data);
+    const buffer = await buildSalesSummaryReportExcel(data);
     return { buffer, from: data.from, to: data.to };
   }
 
@@ -593,7 +593,7 @@ export class AdminReportsService {
     to?: string,
   ): Promise<{ buffer: Buffer; from: string; to: string }> {
     const data = await this.getSellerRankingReport(companyId, from, to);
-    const buffer = buildSellerRankingReportExcel(data);
+    const buffer = await buildSellerRankingReportExcel(data);
     return { buffer, from: data.from, to: data.to };
   }
 
@@ -756,7 +756,7 @@ export class AdminReportsService {
       sellerId,
       sku,
     );
-    const buffer = buildSellerProductReportExcel(data);
+    const buffer = await buildSellerProductReportExcel(data);
     return { buffer, from: data.from, to: data.to };
   }
 
@@ -911,7 +911,7 @@ export class AdminReportsService {
     sku?: string,
   ): Promise<{ buffer: Buffer; from: string; to: string }> {
     const data = await this.getProductSellerReport(companyId, from, to, sku);
-    const buffer = buildProductSellerReportExcel(data);
+    const buffer = await buildProductSellerReportExcel(data);
     return { buffer, from: data.from, to: data.to };
   }
 
@@ -1375,7 +1375,7 @@ export class AdminReportsService {
       year,
       sellerCodes,
     );
-    const buffer = buildSellerSalesReportExcel(data);
+    const buffer = await buildSellerSalesReportExcel(data);
     return { buffer, month: data.month, year: data.year };
   }
 
@@ -1609,7 +1609,7 @@ export class AdminReportsService {
     companyId = '3',
   ): Promise<{ buffer: Buffer; periodo: string }> {
     const data = await this.getVendorProductSalesReport(periodo, fecha, companyId);
-    const buffer = buildVendorProductSalesReportExcel(data);
+    const buffer = await buildVendorProductSalesReportExcel(data);
     return { buffer, periodo: data.periodo };
   }
 }

@@ -20,6 +20,7 @@ export const SELLER_SALES_GROUPS: Record<string, string> = {
   '026': 'SUPERMAYORISTA',
   '014': 'SUPERMAYORISTA',
   '002': 'SUPERMAYORISTA',
+  '035': 'JUAN SIERRA (APARTE)',
 };
 
 /** Una fila (un vendedor) del reporte de ventas por vendedor. */
