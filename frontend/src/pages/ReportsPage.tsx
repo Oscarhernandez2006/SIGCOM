@@ -329,10 +329,12 @@ function InventoryReportBody() {
         </span>
       </p>
 
-      {/* Compañía */}
-      <div className="space-y-2">
-        <label className="text-[13px] font-bold">Compañía</label>
-        <div className="flex flex-wrap gap-2">
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          {/* Compañía */}
+          <div className="min-w-[280px] flex-1 space-y-1.5">
+            <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
+            <div className="flex flex-wrap gap-2">
           {COMPANIES.map((c) => (
             <button
               key={c.id}
@@ -349,70 +351,46 @@ function InventoryReportBody() {
               <span className="text-xs opacity-70">#{c.id}</span>
             </button>
           ))}
-        </div>
-      </div>
+            </div>
+          </div>
 
-      {/* Fecha */}
-      <div className="space-y-2">
-        <label className="text-[13px] font-bold">Día del reporte</label>
-        <div className="relative max-w-xs">
-          <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
-          <input
-            type="date"
-            value={date}
-            max={todayStr()}
-            onChange={(e) => setDate(e.target.value)}
-            className={DATE_INPUT}
-            style={FIELD_STYLE}
-          />
-        </div>
-      </div>
+          {/* Fecha */}
+          <div className="w-full space-y-1.5 sm:w-[190px]">
+            <label className="text-[12px] font-bold text-[#4B5563]">Día del reporte</label>
+            <div className="relative">
+              <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
+              <input
+                type="date"
+                value={date}
+                max={todayStr()}
+                onChange={(e) => setDate(e.target.value)}
+                className={DATE_INPUT}
+                style={FIELD_STYLE}
+              />
+            </div>
+          </div>
 
-      {error && (
-        <p className="flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
-          <AlertCircle className="h-4 w-4" />
-          {error}
-        </p>
-      )}
-
-      {/* Acciones */}
-      <div className="flex flex-wrap items-center gap-3">
-        <BrandButton className="h-10" onClick={handleToggle} disabled={query.isFetching}>
-          {query.isFetching ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : showPreview ? (
-            <EyeOff className="h-4 w-4" />
-          ) : (
-            <Search className="h-4 w-4" />
+          {error && (
+            <p className="basis-full rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+              <AlertCircle className="mr-2 inline h-4 w-4" />{error}
+            </p>
           )}
-          {showPreview ? 'Ocultar' : 'Consultar'}
-        </BrandButton>
-        <BrandButton
-          className="h-10"
-          variant="outline"
-          onClick={() => handleExport('pdf')}
-          disabled={exporting !== null}
-        >
-          <Download
-            className={cn('h-4 w-4', exporting === 'pdf' && 'animate-pulse')}
-          />
-          Exportar PDF
-        </BrandButton>
-        <BrandButton
-          className="h-10"
-          variant="outline"
-          onClick={() => handleExport('excel')}
-          disabled={exporting !== null}
-        >
-          <FileSpreadsheet
-            className={cn('h-4 w-4', exporting === 'excel' && 'animate-pulse')}
-          />
-          Exportar Excel
-        </BrandButton>
-        <span className="text-xs text-[#6B7280]">
-          {company.name} · {date || 'hoy'}
-        </span>
-      </div>
+
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <BrandButton className="h-10" onClick={handleToggle} disabled={query.isFetching}>
+              {query.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : showPreview ? <EyeOff className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+              {showPreview ? 'Ocultar' : 'Consultar'}
+            </BrandButton>
+            <BrandButton className="h-10" variant="outline" onClick={() => handleExport('pdf')} disabled={exporting !== null}>
+              <Download className={cn('h-4 w-4', exporting === 'pdf' && 'animate-pulse')} />PDF
+            </BrandButton>
+            <BrandButton className="h-10" variant="outline" onClick={() => handleExport('excel')} disabled={exporting !== null}>
+              <FileSpreadsheet className={cn('h-4 w-4', exporting === 'excel' && 'animate-pulse')} />Excel
+            </BrandButton>
+            <span className="basis-full text-right text-xs text-[#6B7280]">{company.name} · {date || 'hoy'}</span>
+          </div>
+        </div>
+      </section>
 
       {/* Vista previa */}
       {showPreview && query.isError && (
@@ -439,11 +417,6 @@ function InventoryReportBody() {
             <SummaryTile label="Vendido" value={num(data.summary.totalSold)} />
             <SummaryTile label="Stock total" value={num(data.summary.totalStock)} />
           </div>
-          <ReportBarChart
-            title="Referencias con mayor venta"
-            format="number"
-            rows={data.rows.map((row) => ({ label: `${row.sku} · ${row.name}`, value: row.sold }))}
-          />
           <ReportBarChart
             title="Referencias con mayor venta"
             format="number"
@@ -578,10 +551,12 @@ function ProductSalesReportBody() {
         </span>
       </p>
 
-      {/* Compañía */}
-      <div className="space-y-2">
-        <label className="text-[13px] font-bold">Compañía</label>
-        <div className="flex flex-wrap gap-2">
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          {/* Compañía */}
+          <div className="min-w-[280px] flex-1 space-y-1.5">
+            <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
+            <div className="flex flex-wrap gap-2">
           {COMPANIES.map((c) => (
             <button
               key={c.id}
@@ -598,87 +573,38 @@ function ProductSalesReportBody() {
               <span className="text-xs opacity-70">#{c.id}</span>
             </button>
           ))}
-        </div>
-      </div>
+            </div>
+          </div>
 
-      {/* Rango de fechas */}
-      <div className="grid max-w-md gap-3 sm:grid-cols-2">
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Desde</label>
-          <div className="relative">
-            <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
-            <input
-              type="date"
-              value={from}
-              max={to || todayStr()}
-              onChange={(e) => setFrom(e.target.value)}
-              className={DATE_INPUT}
-            style={FIELD_STYLE}
-            />
+          {/* Rango de fechas */}
+          <div className="w-full space-y-1.5 sm:w-[175px]">
+            <label className="text-[12px] font-bold text-[#4B5563]">Desde</label>
+            <div className="relative">
+              <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
+              <input type="date" value={from} max={to || todayStr()} onChange={(e) => setFrom(e.target.value)} className={DATE_INPUT} style={FIELD_STYLE} />
+            </div>
+          </div>
+          <div className="w-full space-y-1.5 sm:w-[175px]">
+            <label className="text-[12px] font-bold text-[#4B5563]">Hasta</label>
+            <div className="relative">
+              <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
+              <input type="date" value={to} max={todayStr()} onChange={(e) => setTo(e.target.value)} className={DATE_INPUT} style={FIELD_STYLE} />
+            </div>
+          </div>
+
+          {error && <p className="basis-full rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700"><AlertCircle className="mr-2 inline h-4 w-4" />{error}</p>}
+
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <BrandButton className="h-10" onClick={handleToggle} disabled={query.isFetching}>
+              {query.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : showPreview ? <EyeOff className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+              {showPreview ? 'Ocultar' : 'Consultar'}
+            </BrandButton>
+            <BrandButton className="h-10" variant="outline" onClick={() => handleExport('pdf')} disabled={exporting !== null}><Download className={cn('h-4 w-4', exporting === 'pdf' && 'animate-pulse')} />PDF</BrandButton>
+            <BrandButton className="h-10" variant="outline" onClick={() => handleExport('excel')} disabled={exporting !== null}><FileSpreadsheet className={cn('h-4 w-4', exporting === 'excel' && 'animate-pulse')} />Excel</BrandButton>
+            <span className="basis-full text-right text-xs text-[#6B7280]">{COMPANIES.find((c) => c.id === companyId)?.name} · {from === to ? from || 'hoy' : `${from} a ${to}`}</span>
           </div>
         </div>
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Hasta</label>
-          <div className="relative">
-            <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
-            <input
-              type="date"
-              value={to}
-              max={todayStr()}
-              onChange={(e) => setTo(e.target.value)}
-              className={DATE_INPUT}
-            style={FIELD_STYLE}
-            />
-          </div>
-        </div>
-      </div>
-
-      {error && (
-        <p className="flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
-          <AlertCircle className="h-4 w-4" />
-          {error}
-        </p>
-      )}
-
-      {/* Acciones */}
-      <div className="flex flex-wrap items-center gap-3">
-        <BrandButton className="h-10" onClick={handleToggle} disabled={query.isFetching}>
-          {query.isFetching ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : showPreview ? (
-            <EyeOff className="h-4 w-4" />
-          ) : (
-            <Search className="h-4 w-4" />
-          )}
-          {showPreview ? 'Ocultar' : 'Consultar'}
-        </BrandButton>
-        <BrandButton
-          className="h-10"
-          variant="outline"
-          onClick={() => handleExport('pdf')}
-          disabled={exporting !== null}
-        >
-          <Download
-            className={cn('h-4 w-4', exporting === 'pdf' && 'animate-pulse')}
-          />
-          Exportar PDF
-        </BrandButton>
-        <BrandButton
-          className="h-10"
-          variant="outline"
-          onClick={() => handleExport('excel')}
-          disabled={exporting !== null}
-        >
-          <FileSpreadsheet
-            className={cn('h-4 w-4', exporting === 'excel' && 'animate-pulse')}
-          />
-          Exportar Excel
-        </BrandButton>
-        <span className="text-xs text-[#6B7280]">
-          {COMPANIES.find((c) => c.id === companyId)?.name} ·{' '}
-          {from === to ? from || 'hoy' : `${from} a ${to}`}
-        </span>
-      </div>
+      </section>
 
       {/* Vista previa */}
       {showPreview && query.isError && (
@@ -707,10 +633,6 @@ function ProductSalesReportBody() {
                 tone="ok"
               />
             </div>
-            <ReportBarChart
-              title={`Productos con mayores ingresos · ${company.companyName}`}
-              rows={company.rows.map((row) => ({ label: `${row.sku} · ${row.name}`, value: row.revenue }))}
-            />
             <ReportBarChart
               title={`Productos con mayores ingresos · ${company.companyName}`}
               rows={company.rows.map((row) => ({ label: `${row.sku} · ${row.name}`, value: row.revenue }))}
@@ -871,9 +793,11 @@ function SalesSummaryReportBody() {
         </span>
       </p>
 
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
+        <div className="flex flex-wrap items-end gap-3">
       {/* Agrupar por */}
-      <div className="space-y-2">
-        <label className="text-[13px] font-bold">Ver ventas por</label>
+      <div className="min-w-[170px] space-y-1.5">
+        <label className="text-[12px] font-bold text-[#4B5563]">Ver ventas por</label>
         <div className="flex flex-wrap gap-2">
           {(
             [
@@ -899,8 +823,8 @@ function SalesSummaryReportBody() {
       </div>
 
       {/* Compañía */}
-      <div className="space-y-2">
-        <label className="text-[13px] font-bold">Compañía</label>
+      <div className="min-w-[280px] flex-1 space-y-1.5">
+        <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
         <div className="flex flex-wrap gap-2">
           {COMPANIES.map((c) => (
             <button
@@ -922,9 +846,9 @@ function SalesSummaryReportBody() {
       </div>
 
       {/* Rango de fechas */}
-      <div className="grid max-w-md gap-3 sm:grid-cols-2">
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Desde</label>
+      <div className="flex flex-wrap gap-2">
+        <div className="w-full space-y-1.5 sm:w-[165px]">
+          <label className="text-[12px] font-bold text-[#4B5563]">Desde</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
             <input
@@ -937,8 +861,8 @@ function SalesSummaryReportBody() {
             />
           </div>
         </div>
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Hasta</label>
+        <div className="w-full space-y-1.5 sm:w-[165px]">
+          <label className="text-[12px] font-bold text-[#4B5563]">Hasta</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
             <input
@@ -954,14 +878,14 @@ function SalesSummaryReportBody() {
       </div>
 
       {error && (
-        <p className="flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+        <p className="basis-full rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
           <AlertCircle className="h-4 w-4" />
           {error}
         </p>
       )}
 
       {/* Acciones */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         <BrandButton className="h-10" onClick={handleToggle} disabled={query.isFetching}>
           {query.isFetching ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -1000,6 +924,8 @@ function SalesSummaryReportBody() {
           {from === to ? from || 'hoy' : `${from} a ${to}`}
         </span>
       </div>
+        </div>
+      </section>
 
       {/* Vista previa */}
       {showPreview && query.isError && (
@@ -1189,9 +1115,11 @@ function SellerRankingReportBody() {
         </span>
       </p>
 
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
+        <div className="flex flex-wrap items-end gap-3">
       {/* Compañía */}
-      <div className="space-y-2">
-        <label className="text-[13px] font-bold">Compañía</label>
+      <div className="min-w-[280px] flex-1 space-y-1.5">
+        <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
         <div className="flex flex-wrap gap-2">
           {COMPANIES.map((c) => (
             <button
@@ -1213,9 +1141,9 @@ function SellerRankingReportBody() {
       </div>
 
       {/* Rango de fechas */}
-      <div className="grid max-w-md gap-3 sm:grid-cols-2">
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Desde</label>
+      <div className="flex flex-wrap gap-2">
+        <div className="w-full space-y-1.5 sm:w-[165px]">
+          <label className="text-[12px] font-bold text-[#4B5563]">Desde</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
             <input
@@ -1228,8 +1156,8 @@ function SellerRankingReportBody() {
             />
           </div>
         </div>
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Hasta</label>
+        <div className="w-full space-y-1.5 sm:w-[165px]">
+          <label className="text-[12px] font-bold text-[#4B5563]">Hasta</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
             <input
@@ -1245,14 +1173,14 @@ function SellerRankingReportBody() {
       </div>
 
       {error && (
-        <p className="flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+        <p className="basis-full rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
           <AlertCircle className="h-4 w-4" />
           {error}
         </p>
       )}
 
       {/* Acciones */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         <BrandButton className="h-10" onClick={handleToggle} disabled={query.isFetching}>
           {query.isFetching ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -1290,6 +1218,8 @@ function SellerRankingReportBody() {
           {from === to ? from || 'hoy' : `${from} a ${to}`}
         </span>
       </div>
+        </div>
+      </section>
 
       {/* Vista previa */}
       {showPreview && query.isError && (
@@ -1491,9 +1421,11 @@ function SellerProductReportBody() {
         </span>
       </p>
 
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
+        <div className="flex flex-wrap items-end gap-3">
       {/* Compañía */}
-      <div className="space-y-2">
-        <label className="text-[13px] font-bold">Compañía</label>
+      <div className="min-w-[280px] flex-1 space-y-1.5">
+        <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
         <div className="flex flex-wrap gap-2">
           {COMPANIES.map((c) => (
             <button
@@ -1519,9 +1451,9 @@ function SellerProductReportBody() {
       </div>
 
       {/* Rango de fechas */}
-      <div className="grid max-w-md gap-3 sm:grid-cols-2">
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Desde</label>
+      <div className="flex flex-wrap gap-2">
+        <div className="w-full space-y-1.5 sm:w-[165px]">
+          <label className="text-[12px] font-bold text-[#4B5563]">Desde</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
             <input
@@ -1534,8 +1466,8 @@ function SellerProductReportBody() {
             />
           </div>
         </div>
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Hasta</label>
+        <div className="w-full space-y-1.5 sm:w-[165px]">
+          <label className="text-[12px] font-bold text-[#4B5563]">Hasta</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
             <input
@@ -1551,9 +1483,9 @@ function SellerProductReportBody() {
       </div>
 
       {/* Filtros vendedor / producto */}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Vendedor</label>
+      <div className="flex min-w-[360px] flex-1 flex-wrap gap-2">
+        <div className="min-w-[170px] flex-1 space-y-1.5">
+          <label className="text-[12px] font-bold text-[#4B5563]">Vendedor</label>
           <select
             value={sellerId}
             onChange={(e) => setSellerId(e.target.value)}
@@ -1573,8 +1505,8 @@ function SellerProductReportBody() {
             </p>
           )}
         </div>
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Producto</label>
+        <div className="min-w-[170px] flex-1 space-y-1.5">
+          <label className="text-[12px] font-bold text-[#4B5563]">Producto</label>
           <select
             value={sku}
             onChange={(e) => setSku(e.target.value)}
@@ -1597,14 +1529,14 @@ function SellerProductReportBody() {
       </div>
 
       {error && (
-        <p className="flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+        <p className="basis-full rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
           <AlertCircle className="h-4 w-4" />
           {error}
         </p>
       )}
 
       {/* Acciones */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         <BrandButton className="h-10" onClick={handleToggle} disabled={query.isFetching}>
           {query.isFetching ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -1642,6 +1574,8 @@ function SellerProductReportBody() {
           {from === to ? from || 'hoy' : `${from} a ${to}`}
         </span>
       </div>
+        </div>
+      </section>
 
       {/* Vista previa */}
       {showPreview && query.isError && (
@@ -1811,9 +1745,11 @@ function ProductSellerReportBody() {
         </span>
       </p>
 
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
+        <div className="flex flex-wrap items-end gap-3">
       {/* Compañía */}
-      <div className="space-y-2">
-        <label className="text-[13px] font-bold">Compañía</label>
+      <div className="min-w-[280px] flex-1 space-y-1.5">
+        <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
         <div className="flex flex-wrap gap-2">
           {COMPANIES.map((c) => (
             <button
@@ -1838,9 +1774,9 @@ function ProductSellerReportBody() {
       </div>
 
       {/* Rango de fechas */}
-      <div className="grid max-w-md gap-3 sm:grid-cols-2">
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Desde</label>
+      <div className="flex flex-wrap gap-2">
+        <div className="w-full space-y-1.5 sm:w-[165px]">
+          <label className="text-[12px] font-bold text-[#4B5563]">Desde</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
             <input
@@ -1853,8 +1789,8 @@ function ProductSellerReportBody() {
             />
           </div>
         </div>
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Hasta</label>
+        <div className="w-full space-y-1.5 sm:w-[165px]">
+          <label className="text-[12px] font-bold text-[#4B5563]">Hasta</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
             <input
@@ -1870,9 +1806,8 @@ function ProductSellerReportBody() {
       </div>
 
       {/* Filtro de producto */}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Producto</label>
+      <div className="min-w-[220px] flex-1 space-y-1.5">
+        <label className="text-[12px] font-bold text-[#4B5563]">Producto</label>
           <select
             value={sku}
             onChange={(e) => setSku(e.target.value)}
@@ -1892,17 +1827,16 @@ function ProductSellerReportBody() {
             </p>
           )}
         </div>
-      </div>
 
       {error && (
-        <p className="flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+        <p className="basis-full rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
           <AlertCircle className="h-4 w-4" />
           {error}
         </p>
       )}
 
       {/* Acciones */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         <BrandButton className="h-10" onClick={handleToggle} disabled={query.isFetching}>
           {query.isFetching ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -1940,6 +1874,8 @@ function ProductSellerReportBody() {
           {from === to ? from || 'hoy' : `${from} a ${to}`}
         </span>
       </div>
+        </div>
+      </section>
 
       {/* Vista previa */}
       {showPreview && query.isError && (
@@ -2239,9 +2175,11 @@ function SellerSalesReportBody() {
         </span>
       </p>
 
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
+        <div className="flex flex-wrap items-end gap-3">
       {/* Compañía */}
-      <div className="space-y-2">
-        <label className="text-[13px] font-bold">Compañía</label>
+      <div className="min-w-[280px] flex-1 space-y-1.5">
+        <label className="text-[12px] font-bold text-[#4B5563]">Compañía</label>
         <div className="flex flex-wrap gap-2">
           {COMPANIES.map((c) => (
             <button
@@ -2263,8 +2201,8 @@ function SellerSalesReportBody() {
       </div>
 
       {/* Mes */}
-      <div className="max-w-xs space-y-2">
-        <label className="text-[13px] font-bold">Mes</label>
+      <div className="w-full space-y-1.5 sm:w-[200px]">
+        <label className="text-[12px] font-bold text-[#4B5563]">Mes</label>
         <div className="relative">
           <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
           <input
@@ -2279,14 +2217,14 @@ function SellerSalesReportBody() {
       </div>
 
       {error && (
-        <p className="flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+        <p className="basis-full rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
           <AlertCircle className="h-4 w-4" />
           {error}
         </p>
       )}
 
       {/* Acciones */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         <BrandButton className="h-10" onClick={handleToggle} disabled={query.isFetching}>
           {query.isFetching ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -2320,6 +2258,8 @@ function SellerSalesReportBody() {
           Exportar Excel
         </BrandButton>
       </div>
+        </div>
+      </section>
 
       {showPreview && data && (
         <div className="space-y-4">
@@ -2346,10 +2286,6 @@ function SellerSalesReportBody() {
               value={`${data.idealPct.toFixed(2)}%`}
             />
           </div>
-          <ReportBarChart
-            title="Venta por grupo"
-            rows={data.groups.map((group) => ({ label: group.group, value: group.revenue }))}
-          />
           <ReportBarChart
             title="Venta por grupo"
             rows={data.groups.map((group) => ({ label: group.group, value: group.revenue }))}
@@ -2605,10 +2541,11 @@ function VendorProductSalesReportBody() {
         </span>
       </p>
 
-      {/* Mes y día */}
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Mes (período)</label>
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-3 sm:p-4">
+        <div className="flex flex-wrap items-end gap-3">
+        {/* Mes y día */}
+        <div className="w-full space-y-1.5 sm:w-[190px]">
+          <label className="text-[12px] font-bold text-[#4B5563]">Mes (período)</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
             <input
@@ -2622,8 +2559,8 @@ function VendorProductSalesReportBody() {
             />
           </div>
         </div>
-        <div className="space-y-2">
-          <label className="text-[13px] font-bold">Día (opcional)</label>
+        <div className="w-full space-y-1.5 sm:w-[190px]">
+          <label className="text-[12px] font-bold text-[#4B5563]">Día (opcional)</label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1E9B50]" />
             <input
@@ -2637,22 +2574,20 @@ function VendorProductSalesReportBody() {
           </div>
         </div>
         {dayStr && (
-          <BrandButton variant="outlined" className="h-10" onClick={() => setDayStr('')}>
+          <BrandButton variant="outline" className="h-10" onClick={() => setDayStr('')}>
             <X className="h-4 w-4" />
-            Ver mes completo
+            Mes completo
           </BrandButton>
         )}
-      </div>
 
       {error && (
-        <p className="flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
-          <AlertCircle className="h-4 w-4" />
+        <p className="basis-full rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+          <AlertCircle className="mr-2 inline h-4 w-4" />
           {error}
         </p>
       )}
 
-      {/* Acciones */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         <BrandButton className="h-10" onClick={handleToggle} disabled={query.isFetching}>
           {query.isFetching ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -2686,6 +2621,8 @@ function VendorProductSalesReportBody() {
           Exportar Excel
         </BrandButton>
       </div>
+        </div>
+      </section>
 
       {showPreview && data && (
         <div className="space-y-4">
@@ -2701,10 +2638,6 @@ function VendorProductSalesReportBody() {
               tone="ok"
             />
           </div>
-          <ReportBarChart
-            title="Venta neta por vendedor"
-            rows={data.sellers.map((seller) => ({ label: seller.name, value: seller.totalNet }))}
-          />
           <ReportBarChart
             title="Venta neta por vendedor"
             rows={data.sellers.map((seller) => ({ label: seller.name, value: seller.totalNet }))}
