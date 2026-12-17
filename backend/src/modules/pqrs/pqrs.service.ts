@@ -60,7 +60,10 @@ export class PqrsService {
       );
     if (search.trim()) {
       query.andWhere(
-        '(orders.order_number ILIKE :search OR customer.name ILIKE :search OR customer.code ILIKE :search)',
+        `(orders.order_number ILIKE :search OR customer.name ILIKE :search OR customer.code ILIKE :search
+          OR EXISTS (SELECT 1 FROM order_items searched_items
+            WHERE searched_items.order_id = orders.id
+              AND (searched_items.sku ILIKE :search OR searched_items.product_name ILIKE :search)))`,
         {
           search: `%${search.trim()}%`,
         },
@@ -73,12 +76,23 @@ export class PqrsService {
     return orders.map((order) => ({
       id: order.id,
       orderNumber: order.orderNumber,
+      secondNumber: order.secondNumber,
+      type: order.type,
+      status: order.status,
       createdAt: order.createdAt,
       deliveryDate: order.deliveryDate,
+      deliveryType: order.deliveryType,
+      total: order.total,
+      notes: order.notes,
+      logisticsNote: order.logisticsNote,
       customer: order.customer,
       items: order.items.map((item) => ({
         sku: item.sku,
         name: item.productName,
+        quantity: item.quantity,
+        unitOfMeasure: item.unitOfMeasure,
+        unitPrice: item.unitPrice,
+        lineTotal: item.lineTotal,
       })),
     }));
   }

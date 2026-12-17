@@ -14,19 +14,35 @@ import {
   StatusPill,
 } from '@/components/brand/PageShell';
 import { api } from '@/lib/api';
-import { formatDate, todayISO } from '@/lib/format';
+import { formatDate, formatMoney, todayISO } from '@/lib/format';
 import { BRAND } from '@/lib/brand';
-import type { Client } from '@/types';
+import { orderNos } from '@/lib/utils';
+import { statusStyle } from '@/components/orders/order-status';
+import type { Client, DeliveryType, OrderStatus } from '@/types';
 
 type PqrsType = 'peticion' | 'queja' | 'reclamo' | 'sugerencia' | 'felicitacion';
 type PqrsStatus = 'pendiente' | 'en_gestion' | 'cerrada';
 type PqrsOrder = {
   id: string;
   orderNumber: string;
+  secondNumber?: string | null;
+  type: string;
+  status: OrderStatus;
   createdAt: string;
-  deliveryDate?: string;
+  deliveryDate?: string | null;
+  deliveryType: DeliveryType;
+  total: number | string;
+  notes?: string | null;
+  logisticsNote?: string | null;
   customer: Client;
-  items: { sku: string; name: string }[];
+  items: {
+    sku: string;
+    name: string;
+    quantity: number | string;
+    unitOfMeasure?: string | null;
+    unitPrice: number | string;
+    lineTotal: number | string;
+  }[];
 };
 type Attachment = { id: string; name: string; mimeType: string; size: number };
 type PqrsRecord = {
@@ -87,6 +103,71 @@ function Label({ children, required }: { children: React.ReactNode; required?: b
       {children}
       {required && ' *'}
     </span>
+  );
+}
+
+function OrderSummary({ order }: { order: PqrsOrder }) {
+  const status = statusStyle(order.status);
+  const typeLabel: Record<string, string> = {
+    corte: 'Cortes',
+    subproducto: 'Subproductos',
+    namnam: 'Ñam Ñam',
+    agroindustrial: 'Agroindustrial',
+  };
+  const quantity = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 3 });
+
+  return (
+    <div className="min-w-0 space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-extrabold text-gray-900">Pedido #{orderNos(order.orderNumber, order.secondNumber)}</span>
+            <StatusPill label={status.label} color={status.color} />
+            <span className="text-xs font-semibold text-gray-500">{typeLabel[order.type] ?? order.type}</span>
+          </div>
+          <p className="mt-1 break-words font-bold text-gray-800">{order.customer.name}</p>
+          <p className="mt-0.5 text-xs text-gray-500">
+            NIT {order.customer.code} · Sucursal {order.customer.branchName || order.customer.branch}
+            {order.customer.city ? ` · ${order.customer.city}` : ''}
+          </p>
+        </div>
+        <div className="text-left sm:text-right">
+          <p className="text-base font-extrabold text-gray-900">{formatMoney(Number(order.total))}</p>
+          <p className="text-xs text-gray-500">{order.items.length} producto{order.items.length === 1 ? '' : 's'}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
+        <span>Creado: <strong>{formatDate(order.createdAt)}</strong></span>
+        <span>Entrega: <strong>{order.deliveryDate ? formatDate(order.deliveryDate) : 'Sin fecha'}</strong></span>
+        <span>{order.deliveryType === 'recoge_en_planta' ? 'Recoge en planta' : 'Despacho'}</span>
+      </div>
+      <div className="border-t border-slate-200 pt-2">
+        <p className="mb-1.5 text-xs font-bold uppercase text-gray-500">Productos</p>
+        {order.items.length === 0 ? (
+          <p className="text-xs text-gray-500">Sin productos registrados.</p>
+        ) : (
+          <ul className="space-y-2">
+            {order.items.map((item, index) => (
+              <li key={`${item.sku}-${index}`} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 text-xs">
+                <span className="min-w-0 flex-1 break-words text-gray-800">
+                  <strong>{item.name}</strong> <span className="text-gray-500">· Ref. {item.sku}</span>
+                </span>
+                <span className="text-gray-600">
+                  {quantity.format(Number(item.quantity))} {item.unitOfMeasure || 'und'} × {formatMoney(Number(item.unitPrice))}
+                </span>
+                <strong className="text-gray-800">{formatMoney(Number(item.lineTotal))}</strong>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {(order.notes || order.logisticsNote) && (
+        <div className="space-y-1 border-t border-slate-200 pt-2 text-xs text-gray-600">
+          {order.notes && <p className="whitespace-pre-wrap break-words"><strong>Observaciones:</strong> {order.notes}</p>}
+          {order.logisticsNote && <p className="whitespace-pre-wrap break-words"><strong>Logística:</strong> {order.logisticsNote}</p>}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -273,6 +354,8 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
   const [form, setForm] = useState<FormFields>(newForm);
   const [orderSearch, setOrderSearch] = useState('');
   const [clientSearch, setClientSearch] = useState('');
+  const [orderSearchOpen, setOrderSearchOpen] = useState(false);
+  const [clientSearchOpen, setClientSearchOpen] = useState(false);
   const [order, setOrder] = useState<PqrsOrder | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState('');
@@ -280,7 +363,7 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
     setForm((previous) => ({ ...previous, [key]: value }));
   const orders = useQuery({
     queryKey: ['pqrs-orders', company?.id, orderSearch],
-    enabled: mode === 'order' && !order,
+    enabled: mode === 'order' && !order && orderSearch.trim().length > 0,
     queryFn: async () =>
       (await api.get<PqrsOrder[]>('/pqrs/orders', { params: { search: orderSearch } })).data,
   });
@@ -307,6 +390,8 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
   });
   const chooseOrder = (value: PqrsOrder) => {
     setOrder(value);
+    setOrderSearch('');
+    setOrderSearchOpen(false);
     setForm((previous) => ({
       ...previous,
       orderId: value.id,
@@ -328,12 +413,15 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
       contactEmail: value.email ?? '',
     }));
     setClientSearch('');
+    setClientSearchOpen(false);
   };
   const changeMode = (value: 'order' | 'general') => {
     setMode(value);
     setOrder(null);
     setOrderSearch('');
     setClientSearch('');
+    setOrderSearchOpen(false);
+    setClientSearchOpen(false);
     setForm(newForm());
     setError('');
   };
@@ -385,86 +473,130 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
             <div className="mt-4">
               <Label required>Pedido del vendedor</Label>
               {order ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-green-50 p-3 text-sm">
-                  <span>
-                    <strong>#{order.orderNumber}</strong> · {order.customer.name}
-                  </span>
-                  <button
-                    type="button"
-                    className="font-bold text-green-700"
-                    onClick={() => {
-                      setOrder(null);
-                      set('orderId', '');
-                    }}
-                  >
-                    Cambiar
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-green-200 bg-green-50/50 p-3 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-bold text-gray-900">Pedido #{orderNos(order.orderNumber, order.secondNumber)}</p>
+                    <p className="break-words text-xs text-gray-600">{order.customer.name}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <details className="relative">
+                      <summary className="cursor-pointer font-bold text-green-700">Ver detalle</summary>
+                      <div className="absolute right-0 top-full z-30 mt-2 max-h-[min(24rem,50vh)] w-[min(32rem,85vw)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 shadow-lg sm:p-4">
+                        <OrderSummary order={order} />
+                      </div>
+                    </details>
+                    <button
+                      type="button"
+                      className="font-bold text-green-700"
+                      onClick={() => {
+                        setOrder(null);
+                        set('orderId', '');
+                      }}
+                    >
+                      Cambiar pedido
+                    </button>
+                  </div>
                 </div>
               ) : (
-                <>
+                <div
+                  className="relative"
+                  onFocus={() => setOrderSearchOpen(true)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) setOrderSearchOpen(false);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') setOrderSearchOpen(false);
+                  }}
+                >
                   <BrandInput
                     value={orderSearch}
-                    onChange={(event) => setOrderSearch(event.target.value)}
-                    placeholder="Buscar por número, cliente o NIT"
+                    onChange={(event) => {
+                      setOrderSearch(event.target.value);
+                      setOrderSearchOpen(true);
+                    }}
+                    placeholder="Buscar por número, cliente, NIT o producto"
+                    aria-expanded={orderSearchOpen && orderSearch.trim().length > 0}
+                    aria-controls="pqrs-order-results"
                   />
-                  <div className="mt-2 max-h-52 overflow-y-auto rounded-lg border border-slate-200">
-                    {orders.isLoading ? (
-                      <p className="p-3 text-sm text-gray-500">Cargando pedidos...</p>
-                    ) : orders.isError ? (
-                      <p className="p-3 text-sm text-red-700">{message(orders.error)}</p>
-                    ) : (orders.data ?? []).length === 0 ? (
-                      <p className="p-3 text-sm text-gray-500">No se encontraron pedidos.</p>
-                    ) : (
-                      orders.data?.map((item) => (
-                        <button
-                          type="button"
-                          key={item.id}
-                          onClick={() => chooseOrder(item)}
-                          className="block w-full border-b border-slate-100 px-3 py-2 text-left text-sm hover:bg-green-50"
-                        >
-                          <strong>#{item.orderNumber}</strong> · {item.customer.name}
-                          <span className="block text-xs text-gray-500">
-                            {formatDate(item.createdAt)} · NIT {item.customer.code}
-                          </span>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </>
+                  {orderSearchOpen && orderSearch.trim().length > 0 && (
+                    <div
+                      id="pqrs-order-results"
+                      className="absolute inset-x-0 top-full z-30 mt-1 max-h-[min(24rem,50vh)] overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"
+                    >
+                      {orders.isFetching ? (
+                        <p className="p-3 text-sm text-gray-500">Cargando pedidos...</p>
+                      ) : orders.isError ? (
+                        <p className="p-3 text-sm text-red-700">{message(orders.error)}</p>
+                      ) : (orders.data ?? []).length === 0 ? (
+                        <p className="p-3 text-sm text-gray-500">No se encontraron pedidos.</p>
+                      ) : (
+                        orders.data?.map((item) => (
+                          <button
+                            type="button"
+                            key={item.id}
+                            onClick={() => chooseOrder(item)}
+                            className="block w-full border-b border-slate-200 px-3 py-4 text-left text-sm last:border-b-0 hover:bg-green-50 sm:px-4"
+                          >
+                            <OrderSummary order={item} />
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           ) : (
             <div className="mt-4">
               <Label>Buscar cliente</Label>
-              <BrandInput
-                value={clientSearch}
-                onChange={(event) => setClientSearch(event.target.value)}
-                placeholder="Nombre o NIT"
-              />
-              {clientSearch.trim().length >= 2 && (
-                <div className="mt-2 max-h-44 overflow-y-auto rounded-lg border border-slate-200">
-                  {clients.isFetching ? (
-                    <p className="p-3 text-sm text-gray-500">Buscando...</p>
-                  ) : clients.isError ? (
-                    <p className="p-3 text-sm text-red-700">{message(clients.error)}</p>
-                  ) : (clients.data ?? []).length === 0 ? (
-                    <p className="p-3 text-sm text-gray-500">
-                      Sin coincidencias; puedes registrar los datos manualmente.
-                    </p>
-                  ) : (
-                    clients.data?.map((client) => (
-                      <button
-                        type="button"
-                        key={client.id}
-                        onClick={() => chooseClient(client)}
-                        className="block w-full border-b border-slate-100 px-3 py-2 text-left text-sm hover:bg-green-50"
-                      >
-                        {client.name} · {client.code} · Sucursal {client.branch}
-                      </button>
-                    ))
-                  )}
-                </div>
-              )}
+              <div
+                className="relative"
+                onFocus={() => setClientSearchOpen(true)}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setClientSearchOpen(false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setClientSearchOpen(false);
+                }}
+              >
+                <BrandInput
+                  value={clientSearch}
+                  onChange={(event) => {
+                    setClientSearch(event.target.value);
+                    setClientSearchOpen(true);
+                  }}
+                  placeholder="Nombre o NIT"
+                  aria-expanded={clientSearchOpen && clientSearch.trim().length >= 2}
+                  aria-controls="pqrs-client-results"
+                />
+                {clientSearchOpen && clientSearch.trim().length >= 2 && (
+                  <div
+                    id="pqrs-client-results"
+                    className="absolute inset-x-0 top-full z-30 mt-1 max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"
+                  >
+                    {clients.isFetching ? (
+                      <p className="p-3 text-sm text-gray-500">Buscando...</p>
+                    ) : clients.isError ? (
+                      <p className="p-3 text-sm text-red-700">{message(clients.error)}</p>
+                    ) : (clients.data ?? []).length === 0 ? (
+                      <p className="p-3 text-sm text-gray-500">
+                        Sin coincidencias; puedes registrar los datos manualmente.
+                      </p>
+                    ) : (
+                      clients.data?.map((client) => (
+                        <button
+                          type="button"
+                          key={client.id}
+                          onClick={() => chooseClient(client)}
+                          className="block w-full border-b border-slate-100 px-3 py-2 text-left text-sm hover:bg-green-50"
+                        >
+                          {client.name} · {client.code} · Sucursal {client.branch}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           )}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
