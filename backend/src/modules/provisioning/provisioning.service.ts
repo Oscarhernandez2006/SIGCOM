@@ -33,6 +33,7 @@ const MODULE_GROUPS = [
       { key: '/cotizaciones', label: 'Cotizaciones' },
       { key: '/clientes', label: 'Cartera de Clientes' },
       { key: '/disponibilidad', label: 'Disponibilidad' },
+      { key: '/pqrs', label: 'PQRS' },
       { key: '/equipo/ventas', label: 'Informe de ventas · Call Center' },
     ],
   },
@@ -44,6 +45,7 @@ const MODULE_GROUPS = [
       { key: '/admin/inventario', label: 'Inventario' },
       { key: '/admin/pedidos', label: 'Administración de pedidos' },
       { key: '/admin/reportes', label: 'Reportes' },
+      { key: '/admin/pqrs', label: 'Gestión de PQRS' },
       { key: '/admin/descargar-pedidos', label: 'Descargar pedidos · Cortes' },
       {
         key: '/admin/descargar-pedidos-subproductos-cerdo',

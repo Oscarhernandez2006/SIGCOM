@@ -26,6 +26,7 @@ import { FeaturedProductsModule } from './modules/featured-products/featured-pro
 import { BajasModule } from './modules/bajas/bajas.module';
 import { DevolucionesModule } from './modules/devoluciones/devoluciones.module';
 import { CertificatesModule } from './modules/certificates/certificates.module';
+import { PqrsModule } from './modules/pqrs/pqrs.module';
 import { SeederService } from './database/seeder.service';
 import { AppController } from './app.controller';
 
@@ -60,6 +61,7 @@ import { AppController } from './app.controller';
     BajasModule,
     DevolucionesModule,
     CertificatesModule,
+    PqrsModule,
   ],
   controllers: [AppController],
   providers: [SeederService],

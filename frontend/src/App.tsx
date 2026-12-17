@@ -33,6 +33,7 @@ import { VentasPorVendedorPage } from '@/pages/VentasPorVendedorPage';
 import { FeaturedProductsPage } from '@/pages/FeaturedProductsPage';
 import { ApiDocsPage } from '@/pages/ApiDocsPage';
 import { CommercialCertificatesPage } from '@/pages/CommercialCertificatesPage';
+import { PqrsPage } from '@/pages/PqrsPage';
 
 function App() {
   return (
@@ -130,6 +131,7 @@ function App() {
         <Route path="cotizaciones" element={<QuotesPage />} />
         <Route path="disponibilidad" element={<StockPage />} />
         <Route path="clientes" element={<CustomersPage />} />
+        <Route path="pqrs" element={<PqrsPage />} />
         <Route path="productos" element={<ProductsPage />} />
         <Route
           path="equipo/ventas"

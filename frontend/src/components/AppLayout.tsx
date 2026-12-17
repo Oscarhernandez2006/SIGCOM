@@ -48,6 +48,7 @@ const sellerNav = [
   { to: '/cotizaciones', label: 'Cotizaciones', icon: FileText },
   { to: '/clientes', label: 'Cartera de Clientes', icon: Users },
   { to: '/disponibilidad', label: 'Disponibilidad', icon: Boxes },
+  { to: '/pqrs', label: 'PQRS', icon: ClipboardList },
 ];
 
 /**
@@ -169,7 +170,11 @@ export function AppLayout() {
   const visibleOf = (items: typeof sellerNav) =>
     user?.role === 'admin'
       ? items
-      : items.filter((item) => (company?.permissions ?? []).includes(item.to));
+      : items.filter((item) =>
+          (item.to === '/pqrs' && user?.role === 'seller') ||
+          (item.to === '/pqrs' && (company?.permissions ?? []).includes('/admin/pqrs')) ||
+          (company?.permissions ?? []).includes(item.to),
+        );
 
   const navGroups = [
     { label: 'Operativo', items: visibleOf(sellerNav) },
