@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { ArrowLeft, ClipboardList, Download, FilePlus2, Paperclip, Search } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ClipboardList, Download, FilePlus2, Paperclip, Search, X } from 'lucide-react';
 import { useCompany } from '@/company/useCompany';
 import {
   BrandButton,
@@ -167,6 +167,51 @@ function OrderSummary({ order }: { order: PqrsOrder }) {
           {order.logisticsNote && <p className="whitespace-pre-wrap break-words"><strong>Logística:</strong> {order.logisticsNote}</p>}
         </div>
       )}
+    </div>
+  );
+}
+
+function OrderOption({ order }: { order: PqrsOrder }) {
+  const status = statusStyle(order.status);
+  const quantity = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 3 });
+  const remaining = order.items.length - 3;
+
+  return (
+    <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:gap-4">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <strong className="text-gray-900">Pedido #{orderNos(order.orderNumber, order.secondNumber)}</strong>
+          <StatusPill label={status.label} color={status.color} />
+        </div>
+        <p className="mt-1 truncate font-bold text-gray-800">{order.customer.name}</p>
+        <p className="truncate text-xs text-gray-500">
+          NIT {order.customer.code} · {order.customer.branchName || order.customer.branch}
+          {order.customer.city ? ` · ${order.customer.city}` : ''}
+        </p>
+        <p className="mt-1 text-xs text-gray-600">
+          {formatDate(order.createdAt)} · Entrega: {order.deliveryDate ? formatDate(order.deliveryDate) : 'Sin fecha'}
+        </p>
+      </div>
+      <div className="min-w-0 text-xs text-gray-700">
+        <p className="mb-1 font-bold uppercase text-gray-500">Productos</p>
+        {order.items.length === 0 ? (
+          <p>Sin productos registrados.</p>
+        ) : (
+          <ul className="space-y-0.5">
+            {order.items.slice(0, 3).map((item, index) => (
+              <li key={`${item.sku}-${index}`} className="flex min-w-0 items-baseline gap-2">
+                <span className="min-w-0 flex-1 truncate"><strong>{item.name}</strong> · Ref. {item.sku}</span>
+                <span className="shrink-0">{quantity.format(Number(item.quantity))} {item.unitOfMeasure || 'und'}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {remaining > 0 && <p className="mt-1 font-bold text-green-700">+{remaining} producto{remaining === 1 ? '' : 's'} más</p>}
+      </div>
+      <div className="flex items-baseline justify-between gap-2 sm:block sm:text-right">
+        <strong className="text-gray-900">{formatMoney(Number(order.total))}</strong>
+        <p className="text-xs text-gray-500">{order.items.length} producto{order.items.length === 1 ? '' : 's'}</p>
+      </div>
     </div>
   );
 }
@@ -357,6 +402,7 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
   const [orderSearchOpen, setOrderSearchOpen] = useState(false);
   const [clientSearchOpen, setClientSearchOpen] = useState(false);
   const [order, setOrder] = useState<PqrsOrder | null>(null);
+  const [orderDetailOpen, setOrderDetailOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState('');
   const set = <K extends keyof FormFields>(key: K, value: FormFields[K]) =>
@@ -479,12 +525,13 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
                     <p className="break-words text-xs text-gray-600">{order.customer.name}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <details className="relative">
-                      <summary className="cursor-pointer font-bold text-green-700">Ver detalle</summary>
-                      <div className="absolute right-0 top-full z-30 mt-2 max-h-[min(24rem,50vh)] w-[min(32rem,85vw)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 shadow-lg sm:p-4">
-                        <OrderSummary order={order} />
-                      </div>
-                    </details>
+                    <button
+                      type="button"
+                      onClick={() => setOrderDetailOpen(true)}
+                      className="inline-flex items-center gap-1 font-bold text-green-700"
+                    >
+                      Ver detalle <ChevronRight className="h-4 w-4" />
+                    </button>
                     <button
                       type="button"
                       className="font-bold text-green-700"
@@ -535,9 +582,9 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
                             type="button"
                             key={item.id}
                             onClick={() => chooseOrder(item)}
-                            className="block w-full border-b border-slate-200 px-3 py-4 text-left text-sm last:border-b-0 hover:bg-green-50 sm:px-4"
+                            className="block w-full border-b border-slate-200 bg-white px-3 py-2.5 text-left text-sm even:bg-slate-50 last:border-b-0 hover:bg-green-50 sm:px-4"
                           >
-                            <OrderSummary order={item} />
+                            <OrderOption order={item} />
                           </button>
                         ))
                       )}
@@ -790,6 +837,24 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
           </BrandButton>
         </div>
       </form>
+      {order && orderDetailOpen && (
+        <Modal onClose={() => setOrderDetailOpen(false)} className="mx-3 max-w-3xl self-center rounded-lg sm:rounded-lg">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+            <h2 className="text-lg font-extrabold">Detalle del pedido</h2>
+            <button
+              type="button"
+              onClick={() => setOrderDetailOpen(false)}
+              aria-label="Cerrar detalle del pedido"
+              className="rounded-lg p-2 text-gray-500 hover:bg-slate-100"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="min-h-0 overflow-y-auto p-5">
+            <OrderSummary order={order} />
+          </div>
+        </Modal>
+      )}
     </PageBackground>
   );
 }
