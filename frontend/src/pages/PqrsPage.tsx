@@ -401,12 +401,20 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
   const [clientSearch, setClientSearch] = useState('');
   const [orderSearchOpen, setOrderSearchOpen] = useState(false);
   const [clientSearchOpen, setClientSearchOpen] = useState(false);
+  const [productSearchOpen, setProductSearchOpen] = useState(false);
   const [order, setOrder] = useState<PqrsOrder | null>(null);
   const [orderDetailOpen, setOrderDetailOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState('');
   const set = <K extends keyof FormFields>(key: K, value: FormFields[K]) =>
     setForm((previous) => ({ ...previous, [key]: value }));
+  const productParts = form.productService.split(',');
+  const productTerm = (productParts[productParts.length - 1] ?? '').trim().toLocaleLowerCase();
+  const selectedProducts = productParts.slice(0, -1).map((part) => part.trim().toLocaleLowerCase());
+  const productOptions = (order?.items ?? []).filter((item) => {
+    const option = `${item.sku} · ${item.name}`.toLocaleLowerCase();
+    return !selectedProducts.includes(option) && option.includes(productTerm);
+  });
   const orders = useQuery({
     queryKey: ['pqrs-orders', company?.id, orderSearch],
     enabled: mode === 'order' && !order && orderSearch.trim().length > 0,
@@ -727,21 +735,54 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
                 ))}
               </select>
             </label>
-            <label className="sm:col-span-2">
-              <Label required>Producto, referencia o servicio</Label>
-              <BrandInput
-                list="pqrs-order-products"
-                required
-                maxLength={300}
-                value={form.productService}
-                onChange={(event) => set('productService', event.target.value)}
-              />
-              <datalist id="pqrs-order-products">
-                {order?.items.map((item) => (
-                  <option key={item.sku} value={`${item.sku} · ${item.name}`} />
-                ))}
-              </datalist>
-            </label>
+            <div className="sm:col-span-2">
+              <label htmlFor="pqrs-product-service"><Label required>Producto, referencia o servicio</Label></label>
+              <div
+                className="relative"
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setProductSearchOpen(false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setProductSearchOpen(false);
+                }}
+              >
+                <BrandInput
+                  id="pqrs-product-service"
+                  required
+                  maxLength={300}
+                  value={form.productService}
+                  onFocus={() => setProductSearchOpen(true)}
+                  onChange={(event) => {
+                    set('productService', event.target.value);
+                    setProductSearchOpen(true);
+                  }}
+                  placeholder="Buscar o escribir productos separados por comas"
+                  aria-expanded={productSearchOpen && productOptions.length > 0}
+                  aria-controls="pqrs-product-options"
+                />
+                {productSearchOpen && productOptions.length > 0 && (
+                  <div id="pqrs-product-options" className="absolute inset-x-0 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+                    {productOptions.map((item, index) => (
+                      <button
+                        key={`${item.sku}-${index}`}
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => {
+                          const prefix = productParts.slice(0, -1).map((part) => part.trim()).filter(Boolean);
+                          const value = [...prefix, `${item.sku} · ${item.name}`].join(', ');
+                          if (value.length <= 300) set('productService', value);
+                          setProductSearchOpen(false);
+                        }}
+                        className="block w-full border-b border-slate-100 px-3 py-2 text-left text-sm last:border-b-0 hover:bg-green-50"
+                      >
+                        <span className="font-bold text-gray-800">{item.name}</span>
+                        <span className="ml-2 text-xs text-gray-500">Ref. {item.sku}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
             <label>
               <Label>Número de factura</Label>
               <BrandInput
@@ -762,7 +803,7 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
               />
             </label>
             <label>
-              <Label>Cantidad involucrada</Label>
+              <Label>Cantidad involucrada (KG)</Label>
               <BrandInput
                 value={form.quantity}
                 onChange={(event) => set('quantity', event.target.value)}
