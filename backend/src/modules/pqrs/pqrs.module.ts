@@ -1,3 +1,4 @@
+import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClientRecord } from '../clients/entities/client-record.entity';
@@ -9,6 +10,7 @@ import { PqrsService } from './pqrs.service';
 
 @Module({
   imports: [
+    HttpModule,
     TypeOrmModule.forFeature([Pqrs, PqrsAttachment, Order, ClientRecord]),
     UsersModule,
   ],

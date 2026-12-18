@@ -44,6 +44,17 @@ type PqrsOrder = {
     lineTotal: number | string;
   }[];
 };
+type OrderInvoices = {
+  missing: string[];
+  ambiguous: string[];
+  pending: string[];
+  invoices: {
+    number: string;
+    date: string;
+    total: number;
+    items: { sku: string; name: string; unit: string; quantity: number | null }[];
+  }[];
+};
 type Attachment = { id: string; name: string; mimeType: string; size: number };
 type PqrsRecord = {
   id: string;
@@ -216,6 +227,71 @@ function OrderOption({ order }: { order: PqrsOrder }) {
   );
 }
 
+function InvoiceSummary({ order, data }: { order: PqrsOrder; data: OrderInvoices }) {
+  const quantity = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 3 });
+  const ordered = new Map<string, { sku: string; name: string; unit: string; quantity: number }>();
+  const billed = new Map<string, { sku: string; name: string; unit: string; quantity: number | null }>();
+  const keyOf = (sku: string, unit: string) => `${sku.trim()}|${unit.trim().toUpperCase()}`;
+
+  for (const item of order.items) {
+    const unit = item.unitOfMeasure?.trim() || 'und';
+    const key = keyOf(item.sku, unit);
+    const previous = ordered.get(key);
+    ordered.set(key, { sku: item.sku, name: item.name, unit, quantity: (previous?.quantity ?? 0) + Number(item.quantity) });
+  }
+  for (const invoice of data.invoices) {
+    for (const item of invoice.items) {
+      const unit = item.unit?.trim() || '';
+      const key = keyOf(item.sku, unit);
+      const previous = billed.get(key);
+      const billedQuantity = item.quantity === null || previous?.quantity === null
+        ? null
+        : (previous?.quantity ?? 0) + item.quantity;
+      billed.set(key, { sku: item.sku, name: item.name, unit, quantity: billedQuantity });
+    }
+  }
+
+  const differences: string[] = [];
+  for (const [key, item] of ordered) {
+    const invoiced = billed.get(key);
+    if (!invoiced) {
+      const otherUnit = [...billed.values()].some((value) => value.sku.trim() === item.sku.trim());
+      const unavailable = data.missing.length > 0 || data.ambiguous.length > 0;
+      differences.push(`${item.name}: ${otherUnit ? 'unidad diferente en factura' : unavailable ? 'sin factura confirmada' : 'sin facturar'}`);
+    } else if (invoiced.quantity === null) {
+      differences.push(`${item.name}: cantidad facturada no disponible`);
+    } else if (Math.abs(invoiced.quantity - item.quantity) > 0.000001) {
+      const difference = invoiced.quantity - item.quantity;
+      differences.push(`${item.name}: ${quantity.format(Math.abs(difference))} ${item.unit} ${difference > 0 ? 'más' : 'menos'} (${quantity.format(item.quantity)} pedido · ${quantity.format(invoiced.quantity)} facturado)`);
+    }
+  }
+  for (const [key, item] of billed) {
+    if (!ordered.has(key) && ![...ordered.values()].some((value) => value.sku.trim() === item.sku.trim())) {
+      differences.push(`${item.name || item.sku}: solo en factura${item.quantity === null ? '' : ` (${quantity.format(item.quantity)} ${item.unit})`}`);
+    }
+  }
+  const invoiceTotal = data.invoices.reduce((total, invoice) => total + Number(invoice.total || 0), 0);
+  const amountDifference = invoiceTotal - Number(order.total);
+
+  return (
+    <div className="space-y-1 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs text-gray-700">
+      <p className="font-bold text-green-800">
+        {data.invoices.map((invoice) => `${invoice.number}${invoice.date ? ` · ${formatDate(invoice.date)}` : ''}`).join(' / ')}
+        {' · Facturado: '}{formatMoney(invoiceTotal)}
+      </p>
+      <p>Pedido: {formatMoney(Number(order.total))}{amountDifference !== 0 && ` · ${formatMoney(Math.abs(amountDifference))} ${amountDifference > 0 ? 'más' : 'menos'} facturado`}</p>
+      {data.missing.length > 0 && <p>No se encontró coincidencia para el pedido {data.missing.join(', ')}.</p>}
+      {data.ambiguous.length > 0 && <p>Hay coincidencias ambiguas para el pedido {data.ambiguous.join(', ')}.</p>}
+      {data.pending.length > 0 && <p>Pedido {data.pending.join(', ')} pendiente de facturar.</p>}
+      {differences.length > 0 ? (
+        <p className="break-words">{differences.join(' · ')}</p>
+      ) : data.missing.length === 0 && data.ambiguous.length === 0 && data.pending.length === 0 ? (
+        <p>Las cantidades facturadas coinciden con el pedido.</p>
+      ) : null}
+    </div>
+  );
+}
+
 function usePqrsList(all: boolean) {
   const { company } = useCompany();
   return useQuery({
@@ -363,7 +439,6 @@ type FormFields = {
   type: PqrsType;
   productService: string;
   invoiceNumber: string;
-  lot: string;
   deliveryDate: string;
   quantity: string;
   description: string;
@@ -383,7 +458,6 @@ const newForm = (): FormFields => ({
   type: 'peticion',
   productService: '',
   invoiceNumber: '',
-  lot: '',
   deliveryDate: '',
   quantity: '',
   description: '',
@@ -427,10 +501,19 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
     queryFn: async () =>
       (await api.get<Client[]>('/pqrs/clients', { params: { search: clientSearch } })).data,
   });
+  const orderInvoices = useQuery({
+    queryKey: ['pqrs-order-invoices', company?.id, order?.id],
+    enabled: mode === 'order' && !!order,
+    retry: false,
+    queryFn: async () => (await api.get<OrderInvoices>(`/pqrs/orders/${order!.id}/invoices`)).data,
+  });
   const create = useMutation({
     mutationFn: async () => {
       const body = new FormData();
-      for (const [key, value] of Object.entries(form)) {
+      const invoiceNumber = mode === 'order'
+        ? (orderInvoices.data?.invoices ?? []).map((invoice) => invoice.number).join(', ')
+        : form.invoiceNumber;
+      for (const [key, value] of Object.entries({ ...form, invoiceNumber })) {
         if (value !== '') body.append(key, String(value));
       }
       files.forEach((file) => body.append('files', file));
@@ -481,6 +564,7 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
   };
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
+    if (mode === 'order' && orderInvoices.isFetching) return;
     if (mode === 'order' && !order) {
       setError('Selecciona uno de tus pedidos.');
       return;
@@ -783,17 +867,15 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
                 )}
               </div>
             </div>
-            <label>
-              <Label>Número de factura</Label>
-              <BrandInput
-                value={form.invoiceNumber}
-                onChange={(event) => set('invoiceNumber', event.target.value)}
-              />
-            </label>
-            <label>
-              <Label>Lote</Label>
-              <BrandInput value={form.lot} onChange={(event) => set('lot', event.target.value)} />
-            </label>
+            {mode === 'general' && (
+              <label>
+                <Label>Número de factura</Label>
+                <BrandInput
+                  value={form.invoiceNumber}
+                  onChange={(event) => set('invoiceNumber', event.target.value)}
+                />
+              </label>
+            )}
             <label>
               <Label>Fecha de entrega</Label>
               <BrandInput
@@ -810,6 +892,24 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
               />
             </label>
           </div>
+          {mode === 'order' && order && (
+            <div className="mt-3" aria-live="polite">
+              {orderInvoices.isFetching ? (
+                <p className="text-xs text-gray-500">Consultando factura en Siesa...</p>
+              ) : orderInvoices.isError ? (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-red-700">
+                  <span>{message(orderInvoices.error)}</span>
+                  <button type="button" className="font-bold underline" onClick={() => void orderInvoices.refetch()}>Reintentar</button>
+                </div>
+              ) : orderInvoices.data?.invoices.length ? (
+                <InvoiceSummary order={order} data={orderInvoices.data} />
+              ) : (
+                <p className="text-xs text-gray-500">
+                  {orderInvoices.data?.ambiguous.length ? 'Hay coincidencias ambiguas; no se asignó una factura.' : orderInvoices.data?.pending.length ? 'El pedido está pendiente de facturar en Siesa.' : 'No se encontró una factura coincidente para este pedido.'}
+                </p>
+              )}
+            </div>
+          )}
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label>
               <Label required>Descripción de la novedad</Label>
@@ -873,7 +973,7 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
           <BrandButton variant="outlined" onClick={onBack}>
             Cancelar
           </BrandButton>
-          <BrandButton type="submit" disabled={create.isPending}>
+          <BrandButton type="submit" disabled={create.isPending || (mode === 'order' && orderInvoices.isFetching)}>
             {create.isPending ? 'Guardando...' : 'Guardar PQRS'}
           </BrandButton>
         </div>
@@ -950,7 +1050,7 @@ function PqrsDetail({
     ['Correo', record.contactEmail],
     ['Producto o servicio', record.productService],
     ['Factura', record.invoiceNumber],
-    ['Lote', record.lot],
+    ...(record.lot ? [['Lote', record.lot] as [string, string]] : []),
     ['Entrega', record.deliveryDate ? formatDate(record.deliveryDate) : ''],
     ['Cantidad', record.quantity],
     ['Descripción', record.description],

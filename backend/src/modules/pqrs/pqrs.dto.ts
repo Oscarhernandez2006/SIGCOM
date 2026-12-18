@@ -22,7 +22,7 @@ export class CreatePqrsDto {
   @IsIn(['peticion', 'queja', 'reclamo', 'sugerencia', 'felicitacion'])
   type: string;
   @IsString() @IsNotEmpty() @MaxLength(300) productService: string;
-  @IsOptional() @IsString() @MaxLength(100) invoiceNumber?: string;
+  @IsOptional() @IsString() @MaxLength(500) invoiceNumber?: string;
   @IsOptional() @IsString() @MaxLength(100) lot?: string;
   @IsOptional() @IsDateString() deliveryDate?: string;
   @IsOptional() @IsString() @MaxLength(100) quantity?: string;

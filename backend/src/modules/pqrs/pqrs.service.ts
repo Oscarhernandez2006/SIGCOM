@@ -1,12 +1,21 @@
+import { HttpService } from '@nestjs/axios';
 import {
   BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
+import { firstValueFrom } from 'rxjs';
 import { DataSource, ILike, In, Repository } from 'typeorm';
-import { baseCompanyId } from '../../common/companies';
+import {
+  baseCompanyId,
+  getOperationCenter,
+  isNamNamDocType,
+  virtualOperationCentersForBase,
+} from '../../common/companies';
 import { ClientRecord } from '../clients/entities/client-record.entity';
 import { Order } from '../orders/entities/order.entity';
 import { User } from '../users/entities/user.entity';
@@ -25,6 +34,27 @@ const ALLOWED_FILE_TYPES = new Set([
   'video/webm',
 ]);
 
+interface InvoiceOrderResponse {
+  pedidos?: {
+    cia: number;
+    pedido_siesa: string;
+    co_pedido: string;
+    referencias_pedido?: string[];
+    validacion?: { coincide: boolean };
+    facturas?: {
+      numero_factura: string;
+      fecha_factura: string;
+      factura_valor_neto: number;
+      items?: {
+        referencia: string;
+        descripcion: string;
+        unidad_medida: string;
+        cantidad: number;
+      }[];
+    }[];
+  }[];
+}
+
 @Injectable()
 export class PqrsService {
   constructor(
@@ -36,6 +66,8 @@ export class PqrsService {
     private readonly clients: Repository<ClientRecord>,
     private readonly usersService: UsersService,
     private readonly dataSource: DataSource,
+    private readonly http: HttpService,
+    private readonly config: ConfigService,
   ) {}
 
   canManage(companyId: string, user: User): Promise<boolean> {
@@ -95,6 +127,148 @@ export class PqrsService {
         lineTotal: item.lineTotal,
       })),
     }));
+  }
+
+  async getOrderInvoices(companyId: string, user: User, id: string) {
+    const order = await this.orders.findOne({
+      where: { id, companyId, seller: { id: user.id } },
+      relations: { customer: true, items: true },
+    });
+    if (!order) throw new NotFoundException('Pedido no encontrado.');
+
+    const baseUrl = this.config.get<string>('priceLists.baseUrl');
+    const token = this.config.get<string>('priceLists.token');
+    if (!baseUrl || !token)
+      throw new ServiceUnavailableException(
+        'No está configurada la consulta de facturas.',
+      );
+
+    const references = [
+      ...new Set(order.items.map((item) => item.sku.trim()).filter(Boolean)),
+    ];
+    const numbers = [order.orderNumber, order.secondNumber].filter(
+      (number): number is string => Boolean(number),
+    );
+    const invoices: NonNullable<
+      NonNullable<InvoiceOrderResponse['pedidos']>[number]['facturas']
+    > = [];
+    const missing: string[] = [];
+    const ambiguous: string[] = [];
+    const pending: string[] = [];
+
+    for (const [index, number] of numbers.entries()) {
+      let data: InvoiceOrderResponse;
+      try {
+        const response = await firstValueFrom(
+          this.http.get<InvoiceOrderResponse>(
+            `${baseUrl.replace(/\/$/, '')}/ventas/factura-pedido-sigcom`,
+            {
+              params: {
+                pedido: number,
+                cia: baseCompanyId(companyId),
+                nit: order.customer.code,
+                ...(order.deliveryDate ? { fecha: order.deliveryDate } : {}),
+                ...(!order.secondNumber
+                  ? {
+                      valor: Number(order.total),
+                      referencias: references.join(','),
+                    }
+                  : {}),
+              },
+              headers: { 'X-API-Key': token },
+              timeout: this.config.get<number>('priceLists.timeoutMs') ?? 30000,
+              validateStatus: (status) => status === 200 || status === 404,
+            },
+          ),
+        );
+        data = response.data;
+        if (response.status === 404) {
+          missing.push(number);
+          continue;
+        }
+        if (!Array.isArray(data?.pedidos))
+          throw new Error('Respuesta inválida');
+      } catch {
+        throw new ServiceUnavailableException(
+          'No se pudo consultar la factura en Siesa.',
+        );
+      }
+
+      const operationCenter = getOperationCenter(companyId);
+      const excludedCenters = virtualOperationCentersForBase(
+        baseCompanyId(companyId),
+      );
+      const matches = data.pedidos.filter((candidate) => {
+        const documentType = (candidate.pedido_siesa ?? '')
+          .split('-')[0]
+          .trim()
+          .toUpperCase();
+        const typeMatches =
+          order.type === 'namnam'
+            ? isNamNamDocType(documentType)
+            : order.type === 'subproducto'
+              ? order.secondNumber
+                ? documentType === (index === 0 ? 'SPB' : 'SPP')
+                : ['SPB', 'SPP'].includes(documentType)
+              : documentType === 'PVA';
+        const center = String(candidate.co_pedido ?? '').trim();
+        return (
+          String(candidate.cia) === baseCompanyId(companyId) &&
+          candidate.validacion?.coincide === true &&
+          typeMatches &&
+          Boolean(center) &&
+          (operationCenter
+            ? center === operationCenter
+            : !excludedCenters.includes(center)) &&
+          (!order.secondNumber ||
+            ((candidate.referencias_pedido ?? []).length > 0 &&
+              (candidate.referencias_pedido ?? []).every((reference) =>
+                references.includes(String(reference).trim()),
+              )))
+        );
+      });
+      if (matches.length > 1) {
+        ambiguous.push(number);
+      } else if (matches.length === 0) {
+        missing.push(number);
+      } else {
+        const foundInvoices = matches[0].facturas ?? [];
+        if (!Array.isArray(foundInvoices))
+          throw new ServiceUnavailableException(
+            'La respuesta de facturas de Siesa no es válida.',
+          );
+        if (foundInvoices.some((invoice) => !invoice.numero_factura?.trim()))
+          throw new ServiceUnavailableException(
+            'Siesa devolvió una factura sin número.',
+          );
+        if (!foundInvoices.length) pending.push(number);
+        invoices.push(...foundInvoices);
+      }
+    }
+
+    return {
+      missing,
+      ambiguous,
+      pending,
+      invoices: [
+        ...new Map(
+          invoices.map((invoice) => [invoice.numero_factura, invoice]),
+        ).values(),
+      ].map((invoice) => ({
+        number: invoice.numero_factura,
+        date: invoice.fecha_factura,
+        total: invoice.factura_valor_neto,
+        items: (invoice.items ?? []).map((item) => ({
+          sku: String(item.referencia ?? '').trim(),
+          name: item.descripcion,
+          unit: item.unidad_medida,
+          quantity:
+            item.cantidad == null || !Number.isFinite(Number(item.cantidad))
+              ? null
+              : Number(item.cantidad),
+        })),
+      })),
+    };
   }
 
   async searchClients(companyId: string, search: string) {

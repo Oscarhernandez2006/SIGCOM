@@ -46,6 +46,15 @@ export class PqrsController {
     return this.service.searchOrders(companyId, user, search);
   }
 
+  @Get('orders/:id/invoices')
+  orderInvoices(
+    @CompanyId() companyId: string,
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.service.getOrderInvoices(companyId, user, id);
+  }
+
   @Get()
   list(
     @CompanyId() companyId: string,
