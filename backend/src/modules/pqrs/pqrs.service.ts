@@ -20,7 +20,7 @@ import { ClientRecord } from '../clients/entities/client-record.entity';
 import { Order } from '../orders/entities/order.entity';
 import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
-import { CreatePqrsDto, UpdatePqrsDto } from './pqrs.dto';
+import { CreatePqrsDto, CreatePublicPqrsDto, UpdatePqrsDto } from './pqrs.dto';
 import { Pqrs, PqrsAttachment } from './pqrs.entity';
 
 export const PQRS_MANAGE_PERMISSION = '/admin/pqrs';
@@ -309,7 +309,10 @@ export class PqrsService {
       : [];
     return records.map((record) => ({
       ...record,
-      createdBy: { id: record.createdBy.id, name: record.createdBy.name },
+      createdBy: record.createdBy
+        ? { id: record.createdBy.id, name: record.createdBy.name }
+        : null,
+      source: record.createdBy ? 'internal' : 'web',
       order: record.order
         ? { id: record.order.id, orderNumber: record.order.orderNumber }
         : null,
@@ -327,6 +330,41 @@ export class PqrsService {
   async create(
     companyId: string,
     user: User,
+    dto: CreatePqrsDto,
+    files: Express.Multer.File[],
+  ) {
+    return this.createRecord(companyId, user, dto, files);
+  }
+
+  async createPublic(dto: CreatePublicPqrsDto, files: Express.Multer.File[]) {
+    return this.createRecord(
+      '3',
+      null,
+      {
+        customerName: dto.customerName,
+        customerNit: dto.customerNit,
+        contactName: dto.contactName,
+        contactPhone: dto.contactPhone,
+        contactEmail: dto.contactEmail,
+        type: dto.type,
+        productService: dto.productService,
+        deliveryDate: dto.deliveryDate,
+        quantity: dto.quantity,
+        description: dto.description,
+        requestedSolution: dto.requestedSolution,
+        signatureName: dto.signatureName,
+        signatureAccepted: dto.signatureAccepted,
+        receivedDate: new Date().toLocaleDateString('sv-SE', {
+          timeZone: 'America/Bogota',
+        }),
+      },
+      files,
+    );
+  }
+
+  private async createRecord(
+    companyId: string,
+    user: User | null,
     dto: CreatePqrsDto,
     files: Express.Multer.File[],
   ) {
@@ -351,6 +389,7 @@ export class PqrsService {
     let order: Order | null = null;
     let customer: ClientRecord | null = null;
     if (dto.orderId) {
+      if (!user) throw new ForbiddenException();
       order = await this.orders.findOne({
         where: { id: dto.orderId, companyId, seller: { id: user.id } },
       });
@@ -360,6 +399,7 @@ export class PqrsService {
         );
       customer = order.customer;
     } else if (dto.customerId) {
+      if (!user) throw new ForbiddenException();
       customer = await this.clients.findOne({
         where: { id: dto.customerId, companyId: baseCompanyId(companyId) },
       });
@@ -369,7 +409,7 @@ export class PqrsService {
     return this.dataSource.transaction(async (manager) => {
       const record = manager.getRepository(Pqrs).create({
         companyId,
-        createdBy: { id: user.id },
+        createdBy: user ? { id: user.id } : null,
         order,
         customer,
         customerName: customer?.name ?? dto.customerName.trim(),
@@ -430,7 +470,7 @@ export class PqrsService {
     });
     if (!record) throw new NotFoundException('PQRS no encontrada.');
     if (
-      record.createdBy.id !== user.id &&
+      record.createdBy?.id !== user.id &&
       !(await this.canManage(companyId, user))
     ) {
       throw new ForbiddenException();

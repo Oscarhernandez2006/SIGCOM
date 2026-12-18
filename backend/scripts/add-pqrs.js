@@ -39,6 +39,7 @@ const { Client } = require('pg');
         management_note text NOT NULL DEFAULT ''
       )
     `);
+    await client.query('ALTER TABLE pqrs ALTER COLUMN created_by_id DROP NOT NULL');
     await client.query(`
       CREATE TABLE IF NOT EXISTS pqrs_attachments (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

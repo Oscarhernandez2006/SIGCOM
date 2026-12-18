@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
 } from 'class-validator';
 
@@ -28,6 +29,23 @@ export class CreatePqrsDto {
   @IsOptional() @IsString() @MaxLength(100) quantity?: string;
   @IsString() @IsNotEmpty() @MaxLength(10000) description: string;
   @IsString() @IsNotEmpty() @MaxLength(10000) requestedSolution: string;
+  @IsOptional() @IsString() @MaxLength(200) signatureName?: string;
+  @IsOptional() @IsBooleanString() signatureAccepted?: string;
+}
+
+export class CreatePublicPqrsDto {
+  @IsString() @Matches(/\S/) @MaxLength(200) customerName: string;
+  @IsString() @Matches(/\S/) @MaxLength(50) customerNit: string;
+  @IsString() @Matches(/\S/) @MaxLength(200) contactName: string;
+  @IsString() @Matches(/\S/) @MaxLength(50) contactPhone: string;
+  @IsEmail() @MaxLength(200) contactEmail: string;
+  @IsIn(['peticion', 'queja', 'reclamo', 'sugerencia', 'felicitacion'])
+  type: string;
+  @IsString() @Matches(/\S/) @MaxLength(300) productService: string;
+  @IsOptional() @IsDateString() deliveryDate?: string;
+  @IsOptional() @IsString() @MaxLength(100) quantity?: string;
+  @IsString() @Matches(/\S/) @MaxLength(10000) description: string;
+  @IsString() @Matches(/\S/) @MaxLength(10000) requestedSolution: string;
   @IsOptional() @IsString() @MaxLength(200) signatureName?: string;
   @IsOptional() @IsBooleanString() signatureAccepted?: string;
 }

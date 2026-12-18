@@ -13,14 +13,33 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CompanyId } from '../../common/decorators/company-id.decorator';
 import { CompanyAccessGuard } from '../../common/guards/company-access.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { User } from '../users/entities/user.entity';
-import { CreatePqrsDto, UpdatePqrsDto } from './pqrs.dto';
+import { CreatePqrsDto, CreatePublicPqrsDto, UpdatePqrsDto } from './pqrs.dto';
 import { PqrsService } from './pqrs.service';
+
+@Controller('public/pqrs')
+@UseGuards(ThrottlerGuard)
+export class PublicPqrsController {
+  constructor(private readonly service: PqrsService) {}
+
+  @Post()
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  @UseInterceptors(
+    FilesInterceptor('files', 5, { limits: { fileSize: 10 * 1024 * 1024 } }),
+  )
+  create(
+    @Body() dto: CreatePublicPqrsDto,
+    @UploadedFiles() files: Express.Multer.File[] = [],
+  ) {
+    return this.service.createPublic(dto, files);
+  }
+}
 
 @Controller('pqrs')
 @UseGuards(JwtAuthGuard, CompanyAccessGuard)

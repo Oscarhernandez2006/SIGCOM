@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { ArrowLeft, ChevronRight, ClipboardList, Download, FilePlus2, Paperclip, Search, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ClipboardList, Download, ExternalLink, FilePlus2, Paperclip, Search, X } from 'lucide-react';
 import { useCompany } from '@/company/useCompany';
 import {
   BrandButton,
@@ -77,7 +77,8 @@ type PqrsRecord = {
   signatureName: string;
   signatureAccepted: boolean;
   managementNote: string;
-  createdBy: { id: string; name: string };
+  createdBy: { id: string; name: string } | null;
+  source: 'internal' | 'web';
   order: { id: string; orderNumber: string } | null;
   attachments: Attachment[];
 };
@@ -321,7 +322,8 @@ export function PqrsPage() {
       item.customerName,
       item.customerNit,
       item.order?.orderNumber,
-      item.createdBy.name,
+      item.createdBy?.name,
+      item.source === 'web' ? 'Página web' : 'Sistema interno',
       TYPE_LABELS[item.type],
     ].some((value) => value?.toLowerCase().includes(search.trim().toLowerCase())),
   );
@@ -337,14 +339,19 @@ export function PqrsPage() {
               Peticiones, quejas, reclamos, sugerencias y felicitaciones
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-bold text-green-800"
-          >
-            <FilePlus2 className="h-4 w-4" />
-            Nueva PQRS
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <a href="/public/pqrs" target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/60 px-4 text-sm font-bold text-white hover:bg-white/10">
+              <ExternalLink className="h-4 w-4" /> Formulario público
+            </a>
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-bold text-green-800"
+            >
+              <FilePlus2 className="h-4 w-4" />
+              Nueva PQRS
+            </button>
+          </div>
         </div>
       </Hero>
       <div className="flex flex-wrap items-center gap-3">
@@ -408,7 +415,10 @@ export function PqrsPage() {
               <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500">
                 <span>{TYPE_LABELS[item.type]}</span>
                 <span>{formatDate(item.receivedDate)}</span>
-                <span>{item.createdBy.name}</span>
+                <span className={item.source === 'web' ? 'font-bold text-green-700' : 'font-semibold text-gray-600'}>
+                  {item.source === 'web' ? 'Página web' : 'Sistema interno'}
+                </span>
+                {item.createdBy && <span>{item.createdBy.name}</span>}
                 {item.attachments.length > 0 && <span>{item.attachments.length} evidencias</span>}
               </div>
             </button>
@@ -1044,7 +1054,8 @@ function PqrsDetail({
     ['Cliente', record.customerName],
     ['NIT', record.customerNit],
     ['Pedido', record.order ? `#${record.order.orderNumber}` : 'General'],
-    ['Vendedor', record.createdBy.name],
+    ['Origen', record.source === 'web' ? 'Página web' : 'Sistema interno'],
+    ['Registrado por', record.createdBy?.name || 'Cliente'],
     ['Contacto', record.contactName],
     ['Teléfono', record.contactPhone],
     ['Correo', record.contactEmail],

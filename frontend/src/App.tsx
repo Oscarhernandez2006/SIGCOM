@@ -132,6 +132,7 @@ function App() {
         <Route path="disponibilidad" element={<StockPage />} />
         <Route path="clientes" element={<CustomersPage />} />
         <Route path="pqrs" element={<PqrsPage />} />
+        <Route path="mis-pqrs" element={<Navigate to="/pqrs" replace />} />
         <Route path="productos" element={<ProductsPage />} />
         <Route
           path="equipo/ventas"
