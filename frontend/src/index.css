@@ -96,6 +96,14 @@
   cursor: not-allowed;
 }
 
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .pqrs-page input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  .pqrs-page select,
+  .pqrs-page textarea {
+    font-size: 16px;
+  }
+}
+
 /* Dibujado progresivo del gráfico de tendencia del tablero */
 @keyframes trend-draw {
   from { transform: scaleX(0); }

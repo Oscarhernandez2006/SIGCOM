@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
+import { extname } from 'node:path';
 import { firstValueFrom } from 'rxjs';
 import { DataSource, ILike, In, Repository } from 'typeorm';
 import {
@@ -18,21 +19,33 @@ import {
 } from '../../common/companies';
 import { ClientRecord } from '../clients/entities/client-record.entity';
 import { Order } from '../orders/entities/order.entity';
-import { User } from '../users/entities/user.entity';
+import { User, UserRole } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { CreatePqrsDto, CreatePublicPqrsDto, UpdatePqrsDto } from './pqrs.dto';
 import { Pqrs, PqrsAttachment } from './pqrs.entity';
 
 export const PQRS_MANAGE_PERMISSION = '/admin/pqrs';
-const ALLOWED_FILE_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'application/pdf',
-  'video/mp4',
-  'video/quicktime',
-  'video/webm',
-]);
+const ALLOWED_FILE_TYPES: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.pdf': 'application/pdf',
+  '.doc': 'application/msword',
+  '.docx':
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx':
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.txt': 'text/plain',
+  '.csv': 'text/csv',
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.webm': 'video/webm',
+};
 
 interface InvoiceOrderResponse {
   pedidos?: {
@@ -78,21 +91,32 @@ export class PqrsService {
     );
   }
 
-  async searchOrders(companyId: string, user: User, search: string) {
+  async searchOrders(
+    companyId: string,
+    user: User,
+    search: string,
+    offset: number,
+  ) {
+    if (!Number.isSafeInteger(offset) || offset < 0)
+      throw new BadRequestException('La página de pedidos no es válida.');
+    const pageSize = 30;
     const query = this.orders
       .createQueryBuilder('orders')
       .innerJoinAndSelect('orders.customer', 'customer')
-      .leftJoinAndSelect('orders.items', 'items')
-      .where(
+      .innerJoinAndSelect('orders.seller', 'seller')
+      .leftJoinAndSelect('orders.items', 'items');
+    if (user.role !== UserRole.ADMIN) {
+      query.where(
         'orders.company_id = :companyId AND orders.seller_id = :sellerId',
         {
           companyId,
           sellerId: user.id,
         },
       );
+    }
     if (search.trim()) {
       query.andWhere(
-        `(orders.order_number ILIKE :search OR customer.name ILIKE :search OR customer.code ILIKE :search
+        `(orders.order_number ILIKE :search OR orders.second_number ILIKE :search OR customer.name ILIKE :search OR customer.code ILIKE :search
           OR EXISTS (SELECT 1 FROM order_items searched_items
             WHERE searched_items.order_id = orders.id
               AND (searched_items.sku ILIKE :search OR searched_items.product_name ILIKE :search)))`,
@@ -103,35 +127,46 @@ export class PqrsService {
     }
     const orders = await query
       .orderBy('orders.created_at', 'DESC')
-      .take(50)
+      .addOrderBy('orders.id', 'DESC')
+      .skip(offset)
+      .take(pageSize + 1)
       .getMany();
-    return orders.map((order) => ({
-      id: order.id,
-      orderNumber: order.orderNumber,
-      secondNumber: order.secondNumber,
-      type: order.type,
-      status: order.status,
-      createdAt: order.createdAt,
-      deliveryDate: order.deliveryDate,
-      deliveryType: order.deliveryType,
-      total: order.total,
-      notes: order.notes,
-      logisticsNote: order.logisticsNote,
-      customer: order.customer,
-      items: order.items.map((item) => ({
-        sku: item.sku,
-        name: item.productName,
-        quantity: item.quantity,
-        unitOfMeasure: item.unitOfMeasure,
-        unitPrice: item.unitPrice,
-        lineTotal: item.lineTotal,
+    return {
+      nextOffset: orders.length > pageSize ? offset + pageSize : null,
+      items: orders.slice(0, pageSize).map((order) => ({
+        id: order.id,
+        companyId: order.companyId,
+        orderNumber: order.orderNumber,
+        secondNumber: order.secondNumber,
+        type: order.type,
+        status: order.status,
+        createdAt: order.createdAt,
+        deliveryDate: order.deliveryDate,
+        deliveryType: order.deliveryType,
+        total: order.total,
+        notes: order.notes,
+        logisticsNote: order.logisticsNote,
+        sellerName: order.seller.name,
+        customer: order.customer,
+        items: order.items.map((item) => ({
+          sku: item.sku,
+          name: item.productName,
+          quantity: item.quantity,
+          unitOfMeasure: item.unitOfMeasure,
+          unitPrice: item.unitPrice,
+          lineTotal: item.lineTotal,
+        })),
       })),
-    }));
+    };
   }
 
   async getOrderInvoices(companyId: string, user: User, id: string) {
     const order = await this.orders.findOne({
-      where: { id, companyId, seller: { id: user.id } },
+      where: {
+        id,
+        companyId,
+        ...(user.role === UserRole.ADMIN ? {} : { seller: { id: user.id } }),
+      },
       relations: { customer: true, items: true },
     });
     if (!order) throw new NotFoundException('Pedido no encontrado.');
@@ -376,9 +411,13 @@ export class PqrsService {
         'Las evidencias no pueden superar 20 MB en total.',
       );
     }
-    if (files.some((file) => !ALLOWED_FILE_TYPES.has(file.mimetype))) {
+    if (
+      files.some(
+        (file) => !ALLOWED_FILE_TYPES[extname(file.originalname).toLowerCase()],
+      )
+    ) {
       throw new BadRequestException(
-        'Las evidencias deben ser imágenes, PDF o videos MP4, MOV o WebM.',
+        'Adjunta imágenes, PDF, documentos de Office, texto o videos MP4, MOV o WebM.',
       );
     }
     if (dto.signatureAccepted === 'true' && !dto.signatureName?.trim()) {
@@ -391,7 +430,11 @@ export class PqrsService {
     if (dto.orderId) {
       if (!user) throw new ForbiddenException();
       order = await this.orders.findOne({
-        where: { id: dto.orderId, companyId, seller: { id: user.id } },
+        where: {
+          id: dto.orderId,
+          companyId,
+          ...(user.role === UserRole.ADMIN ? {} : { seller: { id: user.id } }),
+        },
       });
       if (!order)
         throw new NotFoundException(
@@ -435,7 +478,8 @@ export class PqrsService {
           files.map((file) => ({
             pqrs: { id: saved.id },
             name: file.originalname.slice(0, 255),
-            mimeType: file.mimetype,
+            mimeType:
+              ALLOWED_FILE_TYPES[extname(file.originalname).toLowerCase()],
             size: file.size,
             data: file.buffer,
           })),

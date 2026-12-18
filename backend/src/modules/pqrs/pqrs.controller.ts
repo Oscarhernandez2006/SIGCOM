@@ -1,8 +1,10 @@
 import {
   Body,
   Controller,
+  DefaultValuePipe,
   Get,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Patch,
   Post,
@@ -61,8 +63,9 @@ export class PqrsController {
     @CompanyId() companyId: string,
     @CurrentUser() user: User,
     @Query('search') search = '',
+    @Query('offset', new DefaultValuePipe(0), ParseIntPipe) offset = 0,
   ) {
-    return this.service.searchOrders(companyId, user, search);
+    return this.service.searchOrders(companyId, user, search, offset);
   }
 
   @Get('orders/:id/invoices')

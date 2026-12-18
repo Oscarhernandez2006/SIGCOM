@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import axios from 'axios';
 import { CheckCircle2, FileText, MessageSquareText, Send, UploadCloud, UserRound, X } from 'lucide-react';
 import { BrandButton, BrandInput, BrandTextarea } from '@/components/brand/PageShell';
+import { PQRS_ATTACHMENT_ACCEPT } from '@/lib/pqrs-files';
 
 const TYPES = [
   ['peticion', 'Petición'],
@@ -91,9 +92,9 @@ export function PublicPqrsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-gray-900">
+    <div className="pqrs-page min-h-screen bg-white text-gray-900">
       <header className="border-b border-slate-100 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:gap-4 sm:px-8">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:gap-4 sm:px-8">
           <img src="/logo-santacruz.png" alt="Agropecuaria Santacruz" className="h-[68px] w-[108px] shrink-0 object-contain sm:h-[88px] sm:w-[155px]" />
           <div className="min-w-0 border-l border-slate-200 py-1 pl-3 text-right sm:pl-6">
             <p className="text-sm font-extrabold text-gray-800">Servicio al cliente</p>
@@ -105,13 +106,13 @@ export function PublicPqrsPage() {
         className="flex min-h-[220px] items-center bg-[#126b3b] bg-cover text-white sm:min-h-[260px]"
         style={{ backgroundPosition: 'center 25%', backgroundImage: "linear-gradient(90deg, rgba(7, 68, 37, 0.93), rgba(11, 104, 51, 0.45) 45%, rgba(12, 87, 43, 0.05)), url('https://frigorificosantacruz.com/wp-content/uploads/2026/04/quieres-ser-cliente.webp')" }}
       >
-        <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-8 sm:py-12" style={{ textShadow: '0 1px 5px rgba(0, 0, 0, 0.45)' }}>
+        <div className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-12" style={{ textShadow: '0 1px 5px rgba(0, 0, 0, 0.45)' }}>
           <p className="text-xs font-bold uppercase text-green-100">Atención al cliente</p>
           <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">Peticiones, quejas y reclamos</h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-white/85">Tu opinión nos ayuda a seguir mejorando.</p>
         </div>
       </div>
-      <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-8 sm:px-8 sm:pt-10">
+      <main className="mx-auto w-full max-w-6xl px-5 pb-16 pt-8 sm:px-8 sm:pt-10">
         {sent ? (
           <div className="mx-auto max-w-xl py-12 text-center">
             <CheckCircle2 className="mx-auto h-12 w-12 text-green-600" />
@@ -163,10 +164,10 @@ export function PublicPqrsPage() {
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-white text-green-700 shadow-sm"><UploadCloud className="h-6 w-6" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-extrabold text-green-800 group-hover:text-green-900">Seleccionar archivos</span>
-                      <span className="mt-1 block text-xs leading-5 text-gray-600">Imágenes, PDF o videos · Hasta 5 archivos</span>
+                      <span className="mt-1 block text-xs leading-5 text-gray-600">Imágenes, PDF, Office, texto o videos · Hasta 5 archivos</span>
                       <span className="block text-xs leading-5 text-gray-500">Máximo 10 MB por archivo y 20 MB en total</span>
                     </span>
-                    <input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4,video/quicktime,video/webm" className="sr-only" onChange={(event) => { addFiles(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
+                    <input type="file" multiple accept={PQRS_ATTACHMENT_ACCEPT} className="sr-only" onChange={(event) => { addFiles(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
                   </label>
                   {files.length > 0 && (
                     <div className="mt-4">

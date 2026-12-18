@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { ArrowLeft, ChevronRight, ClipboardList, Download, ExternalLink, FilePlus2, Paperclip, Search, X } from 'lucide-react';
+import { ArrowLeft, CalendarDays, ChevronRight, ClipboardList, ExternalLink, Eye, FilePlus2, FileText, Globe2, Paperclip, Search, UserRound, X } from 'lucide-react';
 import { useCompany } from '@/company/useCompany';
 import {
   BrandButton,
@@ -14,8 +14,10 @@ import {
   StatusPill,
 } from '@/components/brand/PageShell';
 import { api } from '@/lib/api';
+import { PqrsAttachmentPreview } from '@/components/pqrs/PqrsAttachmentPreview';
 import { formatDate, formatMoney, todayISO } from '@/lib/format';
 import { BRAND } from '@/lib/brand';
+import { PQRS_ATTACHMENT_ACCEPT } from '@/lib/pqrs-files';
 import { orderNos } from '@/lib/utils';
 import { statusStyle } from '@/components/orders/order-status';
 import type { Client, DeliveryType, OrderStatus } from '@/types';
@@ -24,6 +26,7 @@ type PqrsType = 'peticion' | 'queja' | 'reclamo' | 'sugerencia' | 'felicitacion'
 type PqrsStatus = 'pendiente' | 'en_gestion' | 'cerrada';
 type PqrsOrder = {
   id: string;
+  companyId: string;
   orderNumber: string;
   secondNumber?: string | null;
   type: string;
@@ -34,6 +37,7 @@ type PqrsOrder = {
   total: number | string;
   notes?: string | null;
   logisticsNote?: string | null;
+  sellerName: string;
   customer: Client;
   items: {
     sku: string;
@@ -184,6 +188,7 @@ function OrderSummary({ order }: { order: PqrsOrder }) {
 }
 
 function OrderOption({ order }: { order: PqrsOrder }) {
+  const { companies } = useCompany();
   const status = statusStyle(order.status);
   const quantity = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 3 });
   const remaining = order.items.length - 3;
@@ -203,6 +208,7 @@ function OrderOption({ order }: { order: PqrsOrder }) {
         <p className="mt-1 text-xs text-gray-600">
           {formatDate(order.createdAt)} · Entrega: {order.deliveryDate ? formatDate(order.deliveryDate) : 'Sin fecha'}
         </p>
+        <p className="truncate text-xs text-gray-500">{companies.find((item) => item.id === order.companyId)?.name ?? order.companyId} · {order.sellerName}</p>
       </div>
       <div className="min-w-0 text-xs text-gray-700">
         <p className="mb-1 font-bold uppercase text-gray-500">Productos</p>
@@ -309,6 +315,7 @@ export function PqrsPage() {
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<PqrsRecord | null>(null);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<PqrsStatus | 'all'>('all');
   const access = useQuery({
     queryKey: ['pqrs-access', company?.id],
     enabled: !!company?.id,
@@ -318,6 +325,7 @@ export function PqrsPage() {
   const all = tab === 'all' && canManage;
   const records = usePqrsList(all);
   const filtered = (records.data ?? []).filter((item) =>
+    (statusFilter === 'all' || item.status === statusFilter) &&
     [
       item.customerName,
       item.customerNit,
@@ -325,12 +333,15 @@ export function PqrsPage() {
       item.createdBy?.name,
       item.source === 'web' ? 'Página web' : 'Sistema interno',
       TYPE_LABELS[item.type],
+      item.productService,
+      item.invoiceNumber,
+      item.description,
     ].some((value) => value?.toLowerCase().includes(search.trim().toLowerCase())),
   );
 
   if (creating) return <PqrsForm onBack={() => setCreating(false)} />;
   return (
-    <PageBackground className="space-y-4 pb-20">
+    <PageBackground className="pqrs-page space-y-4 px-1 pb-20 sm:px-0">
       <Hero>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -365,16 +376,20 @@ export function PqrsPage() {
             ]}
           />
         )}
-        <div className="relative min-w-[220px] flex-1">
+        <div className="relative min-w-0 flex-[1_1_220px]">
           <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar cliente, NIT o pedido"
+            placeholder="Buscar cliente, pedido o contenido"
             className="brand-input h-10 w-full rounded-lg bg-white pl-9 pr-3 text-sm"
           />
         </div>
-        <span className="text-sm font-semibold text-gray-500">{filtered.length} solicitudes</span>
+        <select aria-label="Filtrar por estado" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as PqrsStatus | 'all')} className="brand-input h-10 max-w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-gray-700">
+          <option value="all">Todos los estados</option>
+          {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        <span className="text-sm font-semibold text-gray-500">{filtered.length} solicitud{filtered.length === 1 ? '' : 'es'}</span>
       </div>
       {access.isError && (
         <p role="alert" className="text-sm text-red-700">
@@ -393,33 +408,35 @@ export function PqrsPage() {
           No hay solicitudes para mostrar.
         </div>
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="space-y-2">
           {filtered.map((item) => (
             <button
               type="button"
               key={item.id}
               onClick={() => setSelected(item)}
-              className="rounded-lg border border-slate-200 bg-white p-4 text-left hover:border-green-500"
+              className="grid w-full gap-3 rounded-lg border border-slate-200 bg-white p-4 text-left transition-colors hover:border-green-400 hover:bg-green-50/30 sm:p-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_auto] lg:items-center lg:gap-5"
             >
-              <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-50 text-green-700"><UserRound className="h-5 w-5" /></span>
                 <div className="min-w-0">
-                  <p className="font-bold text-gray-900">{item.customerName}</p>
-                  <p className="text-xs text-gray-500">
-                    NIT {item.customerNit} ·{' '}
-                    {item.order ? `Pedido #${item.order.orderNumber}` : 'PQRS general'}
-                  </p>
+                  <p className="break-words font-bold text-gray-900">{item.customerName}</p>
+                  <p className="mt-0.5 break-words text-xs text-gray-500">NIT {item.customerNit}</p>
+                  <p className="mt-1 text-xs font-semibold text-gray-600">{item.order ? `Pedido #${item.order.orderNumber}` : 'PQRS general'}</p>
                 </div>
-                <StatusPill label={STATUS_LABELS[item.status]} color={STATUS_COLORS[item.status]} />
               </div>
-              <p className="mt-3 line-clamp-2 text-sm text-gray-700">{item.description}</p>
-              <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500">
-                <span>{TYPE_LABELS[item.type]}</span>
-                <span>{formatDate(item.receivedDate)}</span>
-                <span className={item.source === 'web' ? 'font-bold text-green-700' : 'font-semibold text-gray-600'}>
-                  {item.source === 'web' ? 'Página web' : 'Sistema interno'}
-                </span>
-                {item.createdBy && <span>{item.createdBy.name}</span>}
-                {item.attachments.length > 0 && <span>{item.attachments.length} evidencias</span>}
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase text-green-700">{TYPE_LABELS[item.type]}</p>
+                <p className="mt-1 line-clamp-2 break-words text-sm text-gray-800">{item.description}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+                  <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{formatDate(item.receivedDate)}</span>
+                  <span className="inline-flex items-center gap-1"><Globe2 className="h-3.5 w-3.5" />{item.source === 'web' ? 'Página web' : 'Sistema interno'}</span>
+                  {item.createdBy && <span>{item.createdBy.name}</span>}
+                  {item.attachments.length > 0 && <span className="inline-flex items-center gap-1"><Paperclip className="h-3.5 w-3.5" />{item.attachments.length}</span>}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 lg:justify-end lg:border-0 lg:pt-0">
+                <StatusPill label={STATUS_LABELS[item.status]} color={STATUS_COLORS[item.status]} />
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-green-700">Ver detalle <ChevronRight className="h-4 w-4" /></span>
               </div>
             </button>
           ))}
@@ -477,7 +494,7 @@ const newForm = (): FormFields => ({
 });
 
 function PqrsForm({ onBack }: { onBack: () => void }) {
-  const { company } = useCompany();
+  const { company, companies, selectCompany } = useCompany();
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<'order' | 'general'>('order');
   const [form, setForm] = useState<FormFields>(newForm);
@@ -488,6 +505,7 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
   const [productSearchOpen, setProductSearchOpen] = useState(false);
   const [order, setOrder] = useState<PqrsOrder | null>(null);
   const [orderDetailOpen, setOrderDetailOpen] = useState(false);
+  const [switchedCompany, setSwitchedCompany] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState('');
   const set = <K extends keyof FormFields>(key: K, value: FormFields[K]) =>
@@ -499,11 +517,13 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
     const option = `${item.sku} · ${item.name}`.toLocaleLowerCase();
     return !selectedProducts.includes(option) && option.includes(productTerm);
   });
-  const orders = useQuery({
+  const orders = useInfiniteQuery({
     queryKey: ['pqrs-orders', company?.id, orderSearch],
     enabled: mode === 'order' && !order && orderSearch.trim().length > 0,
-    queryFn: async () =>
-      (await api.get<PqrsOrder[]>('/pqrs/orders', { params: { search: orderSearch } })).data,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) =>
+      (await api.get<{ items: PqrsOrder[]; nextOffset: number | null }>('/pqrs/orders', { params: { search: orderSearch, offset: pageParam } })).data,
+    getNextPageParam: (lastPage) => lastPage.nextOffset ?? undefined,
   });
   const clients = useQuery({
     queryKey: ['pqrs-clients', company?.id, clientSearch],
@@ -536,6 +556,18 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
     onError: (cause) => setError(message(cause)),
   });
   const chooseOrder = (value: PqrsOrder) => {
+    if (value.companyId !== company?.id) {
+      const nextCompany = companies.find((item) => item.id === value.companyId);
+      if (!nextCompany) {
+        setError('No tienes acceso a la compañía de este pedido.');
+        return;
+      }
+      selectCompany(nextCompany);
+      setSwitchedCompany(nextCompany.name);
+    } else {
+      setSwitchedCompany('');
+    }
+    setError('');
     setOrder(value);
     setOrderSearch('');
     setOrderSearchOpen(false);
@@ -565,6 +597,7 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
   const changeMode = (value: 'order' | 'general') => {
     setMode(value);
     setOrder(null);
+    setSwitchedCompany('');
     setOrderSearch('');
     setClientSearch('');
     setOrderSearchOpen(false);
@@ -591,7 +624,7 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
     create.mutate();
   };
   return (
-    <PageBackground className="space-y-4 pb-24">
+    <PageBackground className="pqrs-page space-y-4 px-1 pb-24 sm:px-0">
       <button
         type="button"
         onClick={onBack}
@@ -619,12 +652,13 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
           </div>
           {mode === 'order' ? (
             <div className="mt-4">
-              <Label required>Pedido del vendedor</Label>
+              <Label required>Pedido</Label>
               {order ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-green-200 bg-green-50/50 p-3 text-sm">
                   <div className="min-w-0">
                     <p className="font-bold text-gray-900">Pedido #{orderNos(order.orderNumber, order.secondNumber)}</p>
-                    <p className="break-words text-xs text-gray-600">{order.customer.name}</p>
+                    <p className="break-words text-xs text-gray-600">{order.customer.name} · {company?.name}</p>
+                    {switchedCompany && <p className="mt-1 text-xs font-semibold text-green-700">Compañía activa cambiada a {switchedCompany}.</p>}
                   </div>
                   <div className="flex items-center gap-3">
                     <button
@@ -639,6 +673,7 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
                       className="font-bold text-green-700"
                       onClick={() => {
                         setOrder(null);
+                        setSwitchedCompany('');
                         set('orderId', '');
                       }}
                     >
@@ -672,23 +707,30 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
                       id="pqrs-order-results"
                       className="absolute inset-x-0 top-full z-30 mt-1 max-h-[min(24rem,50vh)] overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"
                     >
-                      {orders.isFetching ? (
+                      {orders.isLoading ? (
                         <p className="p-3 text-sm text-gray-500">Cargando pedidos...</p>
-                      ) : orders.isError ? (
+                      ) : orders.isError && !orders.data ? (
                         <p className="p-3 text-sm text-red-700">{message(orders.error)}</p>
-                      ) : (orders.data ?? []).length === 0 ? (
+                      ) : (orders.data?.pages[0]?.items ?? []).length === 0 ? (
                         <p className="p-3 text-sm text-gray-500">No se encontraron pedidos.</p>
                       ) : (
-                        orders.data?.map((item) => (
-                          <button
-                            type="button"
-                            key={item.id}
-                            onClick={() => chooseOrder(item)}
-                            className="block w-full border-b border-slate-200 bg-white px-3 py-2.5 text-left text-sm even:bg-slate-50 last:border-b-0 hover:bg-green-50 sm:px-4"
-                          >
-                            <OrderOption order={item} />
-                          </button>
-                        ))
+                        <>
+                          {orders.data?.pages.flatMap((page) => page.items).map((item) => (
+                            <button
+                              type="button"
+                              key={item.id}
+                              onClick={() => chooseOrder(item)}
+                              className="block w-full border-b border-slate-200 bg-white px-3 py-2.5 text-left text-sm even:bg-slate-50 last:border-b-0 hover:bg-green-50 sm:px-4"
+                            >
+                              <OrderOption order={item} />
+                            </button>
+                          ))}
+                          {orders.hasNextPage && (
+                            <button type="button" disabled={orders.isFetchingNextPage} onClick={() => void orders.fetchNextPage()} className="w-full px-3 py-3 text-sm font-bold text-green-700 hover:bg-green-50 disabled:opacity-50">
+                              {orders.isFetchingNextPage ? 'Cargando...' : orders.isFetchNextPageError ? 'Reintentar' : 'Ver más pedidos'}
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   )}
@@ -946,11 +988,11 @@ function PqrsForm({ onBack }: { onBack: () => void }) {
         <section className="rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
           <h2 className="font-bold">Evidencias y aceptación</h2>
           <label className="mt-4 block">
-            <Label>Fotografías, videos o PDF · 5 archivos, 10 MB cada uno y 20 MB en total</Label>
+              <Label>Imágenes, PDF, Office, texto o videos · 5 archivos, 10 MB cada uno y 20 MB en total</Label>
             <input
               type="file"
               multiple
-              accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4,video/quicktime,video/webm"
+              accept={PQRS_ATTACHMENT_ACCEPT}
               onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
               className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-green-50 file:px-3 file:py-2 file:font-bold file:text-green-800"
             />
@@ -1023,6 +1065,7 @@ function PqrsDetail({
   const [status, setStatus] = useState(record.status);
   const [note, setNote] = useState(record.managementNote);
   const [error, setError] = useState('');
+  const [previewFile, setPreviewFile] = useState<Attachment | null>(null);
   const update = useMutation({
     mutationFn: async () => {
       await api.patch(`/pqrs/${record.id}`, { status, managementNote: note });
@@ -1033,80 +1076,72 @@ function PqrsDetail({
     },
     onError: (cause) => setError(message(cause)),
   });
-  const download = async (file: Attachment) => {
-    try {
-      const response = await api.get<Blob>(`/pqrs/${record.id}/attachments/${file.id}`, {
-        responseType: 'blob',
-      });
-      const url = URL.createObjectURL(response.data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = file.name;
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (cause) {
-      setError(message(cause));
-    }
-  };
-  const fields: [string, string | undefined | null][] = [
-    ['Recepción', formatDate(record.receivedDate)],
-    ['Solicitud', TYPE_LABELS[record.type]],
+  const customerFields: [string, string | undefined | null][] = [
     ['Cliente', record.customerName],
     ['NIT', record.customerNit],
-    ['Pedido', record.order ? `#${record.order.orderNumber}` : 'General'],
-    ['Origen', record.source === 'web' ? 'Página web' : 'Sistema interno'],
-    ['Registrado por', record.createdBy?.name || 'Cliente'],
     ['Contacto', record.contactName],
     ['Teléfono', record.contactPhone],
     ['Correo', record.contactEmail],
+  ];
+  const requestFields: [string, string | undefined | null][] = [
+    ['Pedido', record.order ? `#${record.order.orderNumber}` : 'General'],
+    ['Registrado por', record.createdBy?.name || 'Cliente'],
     ['Producto o servicio', record.productService],
     ['Factura', record.invoiceNumber],
     ...(record.lot ? [['Lote', record.lot] as [string, string]] : []),
     ['Entrega', record.deliveryDate ? formatDate(record.deliveryDate) : ''],
     ['Cantidad', record.quantity],
-    ['Descripción', record.description],
-    ['Solución esperada', record.requestedSolution],
-    [
+    ...(record.signatureAccepted || record.signatureName ? [[
       'Aceptación',
       record.signatureAccepted
         ? `Aceptada por ${record.signatureName}`
         : 'Sin aceptación registrada',
-    ],
+    ] as [string, string]] : []),
   ];
   return (
+    <>
     <Modal onClose={onClose} className="max-w-3xl">
-      <div className="flex-1 overflow-y-auto p-5">
-        <div className="flex items-center justify-between gap-3">
+      <div className="flex items-start gap-3 border-b border-slate-200 px-5 py-4">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-50 text-green-700"><ClipboardList className="h-5 w-5" /></span>
+        <div className="min-w-0 flex-1">
           <h2 className="text-lg font-extrabold">Detalle de PQRS</h2>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-gray-500">
+            <span>{TYPE_LABELS[record.type]}</span><span>·</span><span>{formatDate(record.receivedDate)}</span><span>·</span><span>{record.source === 'web' ? 'Página web' : 'Sistema interno'}</span>
+          </div>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Cerrar detalle de PQRS" className="shrink-0 rounded-lg p-2 text-gray-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-extrabold text-gray-900">Información del cliente</h3>
           <StatusPill label={STATUS_LABELS[record.status]} color={STATUS_COLORS[record.status]} />
         </div>
-        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-          {fields.map(([label, value]) => (
-            <div key={label} className="min-w-0 border-b border-slate-100 pb-2">
-              <dt className="text-xs font-bold text-gray-500">{label}</dt>
-              <dd className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-900">
-                {value || '—'}
-              </dd>
-            </div>
-          ))}
+        <dl className="mt-3 grid gap-x-5 gap-y-3 sm:grid-cols-2">
+          {customerFields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs font-bold text-gray-500">{label}</dt><dd className="mt-1 break-words text-sm text-gray-900">{value || '—'}</dd></div>)}
         </dl>
-        <h3 className="mt-5 flex items-center gap-2 font-bold">
-          <Paperclip className="h-4 w-4" />
-          Evidencias
-        </h3>
+        <section className="mt-5 border-t border-slate-200 pt-4">
+          <h3 className="font-extrabold text-gray-900">Información de la solicitud</h3>
+          <dl className="mt-3 grid gap-x-5 gap-y-3 sm:grid-cols-2">
+            {requestFields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs font-bold text-gray-500">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-900">{value || '—'}</dd></div>)}
+          </dl>
+          <div className="mt-4 rounded-lg border-l-4 border-green-500 bg-green-50 px-4 py-3"><p className="text-xs font-bold text-green-800">Descripción de la novedad</p><p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-800">{record.description}</p></div>
+          <div className="mt-3"><p className="text-xs font-bold text-gray-500">Solución esperada</p><p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-800">{record.requestedSolution}</p></div>
+        </section>
+        <h3 className="mt-5 flex items-center gap-2 border-t border-slate-200 pt-4 font-extrabold"><Paperclip className="h-4 w-4 text-green-700" /> Evidencias <span className="text-xs font-semibold text-gray-500">({record.attachments.length})</span></h3>
         {record.attachments.length === 0 ? (
           <p className="mt-2 text-sm text-gray-500">Sin archivos adjuntos.</p>
         ) : (
-          <div className="mt-2 space-y-1">
+          <div className="mt-3 space-y-2">
             {record.attachments.map((file) => (
               <button
                 type="button"
                 key={file.id}
-                onClick={() => void download(file)}
-                className="flex max-w-full items-center gap-2 text-left text-sm font-semibold text-green-700"
+                onClick={() => setPreviewFile(file)}
+                className="flex w-full items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-left hover:border-green-400 hover:bg-green-50/50"
               >
-                <Download className="h-4 w-4 shrink-0" />
-                <span className="break-all">{file.name}</span>
+                <FileText className="h-5 w-5 shrink-0 text-green-700" />
+                <span className="min-w-0 flex-1"><span className="block break-all text-sm font-semibold text-gray-800">{file.name}</span><span className="text-xs text-gray-500">{(file.size / (1024 * 1024)).toFixed(2)} MB</span></span>
+                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-green-700"><Eye className="h-4 w-4" /> Ver</span>
               </button>
             ))}
           </div>
@@ -1158,5 +1193,7 @@ function PqrsDetail({
         </div>
       </div>
     </Modal>
+    {previewFile && <PqrsAttachmentPreview key={previewFile.id} recordId={record.id} file={previewFile} onClose={() => setPreviewFile(null)} />}
+    </>
   );
 }
